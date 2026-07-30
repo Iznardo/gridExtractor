@@ -89,6 +89,10 @@ def main() -> int:
         try:
             refresh_champions(conn)
         except Exception as e:
+            # Roll back the aborted transaction; without it the next query
+            # (ensure_loaded's SELECT) inherits the failed transaction and
+            # kills the whole run before any series is touched.
+            conn.rollback()
             log.warning("Could not refresh champions from Data Dragon "
                         "(%s); using what is in the DB.", e)
             ensure_loaded(conn)

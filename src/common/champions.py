@@ -38,6 +38,12 @@ def refresh_champions(conn, version: str | None = None) -> int:
     Uses the latest version when `version` is None. Idempotent, and updates
     name/alias on a Riot rename (e.g. Nunu -> "Nunu & Willump") instead of
     keeping the stale value forever. Returns the count of new rows.
+
+    Skips LoL Classic variant entries ("Jade_*" aliases) — these are
+    alternate-identity reskins for the Classic mode, not real champions, and
+    their `key` values are separate ids that reuse the base champion's `name`
+    (e.g. "Jade_Ahri" -> name="Ahri", key=60103), which would otherwise
+    collide with the base champion's UNIQUE(name) constraint.
     """
     if version is None:
         version = _latest_version()
@@ -49,11 +55,15 @@ def refresh_champions(conn, version: str | None = None) -> int:
     data = resp.json().get("data") or {}
 
     inserted = 0
+    skipped_classic = 0
     with conn.cursor() as cur:
         for entry in data.values():
+            alias = entry["id"]       # "LeeSin", "MonkeyKing", "Jade_Ahri"
+            if alias.startswith("Jade_"):
+                skipped_classic += 1
+                continue
             champ_id = int(entry["key"])
             name = entry["name"]      # "Lee Sin", "Wukong"
-            alias = entry["id"]       # "LeeSin", "MonkeyKing"
             cur.execute(
                 """
                 INSERT INTO champions (id, name, alias)
@@ -71,8 +81,11 @@ def refresh_champions(conn, version: str | None = None) -> int:
                 inserted += 1
 
     conn.commit()
-    log.info("Champions: %d new inserted (%d total in Data Dragon).",
-             inserted, len(data))
+    log.info(
+        "Champions: %d new inserted (%d total in Data Dragon, "
+        "%d Classic variants skipped).",
+        inserted, len(data), skipped_classic,
+    )
     return inserted
 
 
