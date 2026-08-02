@@ -73,6 +73,33 @@ query ScrimSeries($since: String, $after: String) {
 }
 """
 
+# A single series by id, with the same node shape the paginated queries yield
+# (plus `type`, to tell an official series from a scrim). Used by the
+# maintenance tooling to reprocess one series without walking a whole
+# tournament.
+SERIES_BY_ID = """
+query SeriesById($sid: ID!) {
+  series(id: $sid) {
+    id
+    type
+    startTimeScheduled
+    format { nameShortened }
+    teams {
+      baseInfo { id name nameShortened }
+    }
+    tournament {
+      id
+      name
+      parent {
+        id
+        name
+        parent { id name }
+      }
+    }
+  }
+}
+"""
+
 # A player's role by grid_id. Used by RoleCache to determine the observed role
 # in positional reconciliation.
 PLAYER_ROLES_BY_ID = """
