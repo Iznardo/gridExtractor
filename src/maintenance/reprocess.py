@@ -239,6 +239,7 @@ def repair(
         except Exception:
             log.exception("Series %s: deletion failed, skipping reprocess.",
                           grid_series_id)
+            conn.rollback()
             stats.errors += 1
             continue
 
@@ -249,8 +250,16 @@ def repair(
             log.exception("Series %s: reprocess failed. Its %d deleted game(s) "
                           "will be picked up by the next normal extraction run.",
                           grid_series_id, len(games))
+            conn.rollback()
             stats.errors += 1
             continue
+
+        # Same as run.py/scrims_run.py: the per-game `with conn.transaction()`
+        # inside process_one_game is a SAVEPOINT (the connection is already in
+        # an ambient transaction since autocommit=False), not a real commit.
+        # Without this, everything — the deletes above included — is silently
+        # discarded when the connection closes at the end of main().
+        conn.commit()
 
         stats.series_processed += 1
         stats.games_reinserted += result.games_new
