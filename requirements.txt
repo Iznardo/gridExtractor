@@ -1,6 +1,7 @@
 # 0.5.x (positions, captures and scouting packages) is not on PyPI yet: pinned
-# to the feat/positions branch until it is published.
-grid-minion @ git+https://github.com/Iznardo/grid-minion@feat/positions
+# to the feat/positions branch (zip download: no git needed in the image)
+# until it is published.
+grid-minion @ https://github.com/Iznardo/grid-minion/archive/refs/heads/feat/positions.zip
 psycopg[binary]>=3.1
 psycopg_pool>=3.2     # connection pool for the read-only API (src/api/)
 python-dotenv>=1.0
