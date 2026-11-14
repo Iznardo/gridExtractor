@@ -1,6 +1,9 @@
 # Credentials — never commit
 .env
 
+# Tracked SoloQ accounts (scouting info). The repo ships the .example.yaml.
+config/soloq_accounts.yaml
+
 # Virtualenv
 .venv/
 

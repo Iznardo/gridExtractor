@@ -101,8 +101,26 @@ CREATE TABLE picks (
     -- riot_id ordering convention in GRID games, team_position in soloq.
     -- NULL when the source is unreliable (Smite tripwire) or absent.
     role        VARCHAR(8) CHECK (role IN ('TOP','JUNGLE','MID','ADC','SUPPORT')),
-    stats       JSONB
+    stats       JSONB,
+    -- A player appears at most once per game (= migration 005).
+    CONSTRAINT picks_game_player_key UNIQUE (game_id, player_id)
 );
+
+-- ----------------------------------------------------------------------
+-- schema_migrations  (which db/migrations/*.sql are already applied)
+-- Maintained by `python -m src.maintenance.migrate`. A fresh install already
+-- contains every migration below, so they are recorded as applied here.
+-- ----------------------------------------------------------------------
+CREATE TABLE schema_migrations (
+    filename    VARCHAR(255) PRIMARY KEY,
+    applied_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO schema_migrations (filename) VALUES
+    ('001_add_champions.sql'),
+    ('002_soloq_identity.sql'),
+    ('003_api_indexes.sql'),
+    ('004_picks_role.sql'),
+    ('005_picks_unique_and_migrations.sql');
 
 -- ----------------------------------------------------------------------
 -- Auxiliary indexes (idempotency is covered by the UNIQUEs above)

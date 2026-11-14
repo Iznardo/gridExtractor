@@ -159,7 +159,13 @@ def main() -> int:
     )
     load_dotenv(dotenv_path=REPO_ROOT / ".env")
 
-    config = yaml.safe_load(CONFIG_PATH.read_text()) or {}
+    if not CONFIG_PATH.exists():
+        # The real file is gitignored (it reveals which pro accounts are
+        # tracked); the repo ships an example to copy.
+        log.error("%s not found. Copy config/soloq_accounts.example.yaml to "
+                  "it and list the accounts to track.", CONFIG_PATH)
+        return 1
+    config = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8")) or {}
     accounts = config.get("accounts") or []
     if not accounts:
         log.error("No accounts in %s.", CONFIG_PATH)

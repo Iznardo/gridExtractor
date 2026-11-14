@@ -124,7 +124,8 @@ def main() -> int:
                 totals.errors += 1
 
     log.info("Extraction complete. %s", totals)
-    return 0
+    # Non-zero exit so cron/schedulers can tell a run with failures apart.
+    return 1 if totals.errors else 0
 
 
 if __name__ == "__main__":

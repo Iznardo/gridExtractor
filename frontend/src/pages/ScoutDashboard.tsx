@@ -8,7 +8,8 @@ import {
   useRolePicks,
   useScouting,
 } from "../api/hooks";
-import { MediumBox, ROLE_LABELS, ScoutingSkeleton, type Role } from "../components/ChampionPool";
+import { MediumBox, ScoutingSkeleton } from "../components/ChampionPool";
+import { ROLE_LABELS, type Role } from "../lib/roles";
 import { ChampIcon } from "../components/icons";
 import { Radar } from "../components/Radar";
 import { daysAgoISO, effectiveSince } from "../lib/date";

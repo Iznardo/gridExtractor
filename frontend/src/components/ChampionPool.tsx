@@ -7,29 +7,16 @@
 import { useState } from "react";
 
 import type { ScoutPlayer } from "../api/types";
+import { ROLES, ROLE_LABELS, type Role } from "../lib/roles";
 import { WR_MIN_GAMES } from "../lib/winrate";
 import { ChampIcon } from "./icons";
 import "../pages/scouting.css";
 
-export const ROLES = ["TOP", "JUNGLE", "MID", "ADC", "SUPPORT"] as const;
-export type Role = (typeof ROLES)[number];
-
-export const ROLE_LABELS: Record<Role, string> = {
-  TOP: "Top",
-  JUNGLE: "Jungle",
-  MID: "Mid",
-  ADC: "ADC",
-  SUPPORT: "Support",
-};
-
 export const CHAMP_LIMIT = 5;
-// Re-exported for the pages that already import the gate from here (the
-// canonical constant lives in lib/winrate.ts, shared by every WR display).
-export { WR_MIN_GAMES };
 
 // ---- WR display ----
 
-export function wrColor(games: number, wins: number): string | null {
+function wrColor(games: number, wins: number): string | null {
   if (games < WR_MIN_GAMES) return null;
   const wr = Math.round((wins / games) * 100);
   if (wr >= 60) return "var(--win)";

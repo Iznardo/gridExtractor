@@ -116,7 +116,8 @@ def main() -> int:
              stats["inserted"], stats["remake"], stats["already_in_db"],
              stats["no_detail"], stats["no_tracked"], stats["no_date"],
              stats["dup"], stats["errors"])
-    return 0
+    # Non-zero exit so cron/schedulers can tell a run with failures apart.
+    return 1 if stats["errors"] else 0
 
 
 if __name__ == "__main__":

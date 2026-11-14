@@ -5,8 +5,10 @@ FROM python:3.12-slim
 WORKDIR /app
 
 # Deps first to take advantage of Docker's layer cache.
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Install from the lockfile (exact versions) so every build is reproducible;
+# requirements.txt only declares the allowed ranges.
+COPY requirements.lock .
+RUN pip install --no-cache-dir -r requirements.lock
 
 # Copying the code makes the image self-contained (prod). In dev, docker-compose
 # mounts ./src as a volume on top, so changes are reflected without rebuilding.

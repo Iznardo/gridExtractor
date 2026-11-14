@@ -11,12 +11,9 @@ import {
   type StatsFilters,
 } from "../api/hooks";
 import type { ScrimGame, ScrimRole, TeamRef } from "../api/types";
-import {
-  MediumBox,
-  ROLE_LABELS,
-  ScoutingSkeleton,
-  WR_MIN_GAMES,
-} from "../components/ChampionPool";
+import { MediumBox, ScoutingSkeleton } from "../components/ChampionPool";
+import { ROLE_LABELS } from "../lib/roles";
+import { WR_MIN_GAMES } from "../lib/winrate";
 import { Field, FilterBar } from "../components/Field";
 import { Select } from "../components/Select";
 import { ChampIcon } from "../components/icons";

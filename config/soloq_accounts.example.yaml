@@ -1,5 +1,6 @@
-# SoloQ accounts to track. Synced into the `accounts` table with
-# `python -m src.riot.accounts_sync`.
+# SoloQ accounts to track. Copy this file to `config/soloq_accounts.yaml`
+# (gitignored: the real list reveals which accounts you scout) and sync it
+# into the `accounts` table with `python -m src.riot.accounts_sync`.
 #
 #   riot_id : "Name#TAG" — only used to resolve the PUUID; never stored in
 #             the DB (Riot IDs change, the puuid doesn't).
@@ -10,9 +11,6 @@
 #             null = autodetect (logs a warning); set it to save requests.
 
 accounts:
-  - riot_id: "J1HUIV#000"
-    player: "Vladi"
-    region: europe
-  - riot_id: "Byron Love#1v9"
-    player: "Oscarinin"
+  - riot_id: "SomeName#EUW"
+    player: "PlayerNameInDB"
     region: europe

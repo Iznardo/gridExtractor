@@ -32,12 +32,12 @@ PUUID_XINZHAO = ("fEUcjCdf9oj8iLec8orgAY59x58OLFNHIP_XjnjKEd67CftJSaORTnHJJuYZ"
 
 @pytest.fixture(scope="module")
 def match():
-    return json.loads((FIXTURES / "match_KR_8232000299.json").read_text())
+    return json.loads((FIXTURES / "match_KR_8232000299.json").read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="module")
 def timeline():
-    return json.loads((FIXTURES / "match_timeline").read_text())
+    return json.loads((FIXTURES / "match_timeline").read_text(encoding="utf-8"))
 
 
 # ----------------------------------------------------------------- routing

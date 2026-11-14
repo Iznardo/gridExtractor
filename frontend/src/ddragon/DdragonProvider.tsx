@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import {
@@ -13,22 +13,7 @@ import {
   type RunesReforged,
   type SummonerData,
 } from "./ddragon";
-
-export type DdragonData = {
-  version: string;
-  perks: Map<number, RuneDef>; // all runes (not shards) by id
-  styles: Map<number, RuneStyle>; // trees (Domination, etc.) by id
-  spells: Map<number, { name: string; image: string }>; // summoner spells by id
-  items: Map<number, string>; // id -> item name
-};
-
-const EMPTY: DdragonData = {
-  version: FALLBACK_VERSION,
-  perks: new Map(),
-  styles: new Map(),
-  spells: new Map(),
-  items: new Map(),
-};
+import { DdragonContext, EMPTY, type DdragonData } from "./useDdragon";
 
 async function loadDdragon(): Promise<DdragonData> {
   let version = FALLBACK_VERSION;
@@ -77,8 +62,6 @@ async function loadDdragon(): Promise<DdragonData> {
   return { version, perks, styles, spells, items };
 }
 
-const DdragonContext = createContext<DdragonData>(EMPTY);
-
 export function DdragonProvider({ children }: { children: ReactNode }) {
   const { data } = useQuery({
     queryKey: ["ddragon"],
@@ -88,8 +71,4 @@ export function DdragonProvider({ children }: { children: ReactNode }) {
   return (
     <DdragonContext.Provider value={data ?? EMPTY}>{children}</DdragonContext.Provider>
   );
-}
-
-export function useDdragon(): DdragonData {
-  return useContext(DdragonContext);
 }

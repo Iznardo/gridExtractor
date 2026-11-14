@@ -24,9 +24,13 @@ export function TournamentPicker({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
 
-  useEffect(() => {
+  // Reset the query when the external value is cleared. Adjusted during
+  // render, not in an effect (see TeamPicker).
+  const [prevValue, setPrevValue] = useState(value);
+  if (value !== prevValue) {
+    setPrevValue(value);
     if (!value) setQuery("");
-  }, [value]);
+  }
 
   const displayValue = open ? query : value;
 

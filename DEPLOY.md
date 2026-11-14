@@ -45,13 +45,24 @@ docker compose up -d --build
 ```
 
 The first time, with `./postgres_data` empty, Postgres applies
-`db/schema.sql` on its own. **Migrations are NOT applied automatically** —
-run them once:
+`db/schema.sql` on its own. That schema already contains every migration in
+`db/migrations/` and records them in the `schema_migrations` table, so a fresh
+install needs nothing else.
+
+Migrations added later are applied with the migration tool (host venv, see
+§3), which only runs the ones not yet recorded:
 
 ```bash
-for f in db/migrations/*.sql; do
-  docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$f"
-done
+python -m src.maintenance.migrate --status   # what is applied / pending
+python -m src.maintenance.migrate            # apply the pending ones
+```
+
+**DB created before the tool existed** (migrations applied by hand with
+`psql`): record what you already applied once, then migrate normally:
+
+```bash
+python -m src.maintenance.migrate --baseline 004_picks_role.sql
+python -m src.maintenance.migrate
 ```
 
 Check that everything is healthy:
@@ -179,7 +190,7 @@ docker compose down                # stop everything (data persists in ./postgre
 git pull
 docker compose up -d --build       # rebuilds api and web if they changed
 # If the frontend changed, rebuilding `web` regenerates the bundle automatically.
-# If there are new migrations under db/migrations/, rerun the loop from §2.
+python -m src.maintenance.migrate  # applies new db/migrations/ files, if any
 ```
 
 ---

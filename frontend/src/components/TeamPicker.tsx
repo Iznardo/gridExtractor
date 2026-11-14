@@ -31,9 +31,13 @@ export function TeamPicker({
   const [active, setActive] = useState(0);
 
   // When the external value is cleared (clearFilters), reset the query.
-  useEffect(() => {
+  // Adjusted during render (not in an effect) to avoid an extra render pass:
+  // https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes
+  const [prevValue, setPrevValue] = useState(value);
+  if (value !== prevValue) {
+    setPrevValue(value);
     if (!value) setQuery("");
-  }, [value]);
+  }
 
   const selectedTeam = useMemo(
     () => (value ? teams.find((t) => String(t.id) === value) ?? null : null),

@@ -338,8 +338,9 @@ champion (e.g. Nunu → "Nunu & Willump").
 
 ### 5. SoloQ extraction (Riot API)
 
-SoloQ does not use GRID. First, list the accounts to track in
-`config/soloq_accounts.yaml` (each entry binds a Riot ID to an existing
+SoloQ does not use GRID. First, copy `config/soloq_accounts.example.yaml` to
+`config/soloq_accounts.yaml` (gitignored — it reveals which accounts you
+track), list the accounts there (each entry binds a Riot ID to an existing
 `players` row by exact name) and sync them into the `accounts` table:
 
 ```bash
@@ -612,6 +613,7 @@ Notes:
 ├── db/
 │   ├── schema.sql             full schema, auto-applied on first boot
 │   └── migrations/            incremental migrations for existing DBs
+│                              (apply: python -m src.maintenance.migrate)
 └── src/
     ├── common/                shared helpers (GraphQL pagination,
     │                          champion lookup, role normalisation)
