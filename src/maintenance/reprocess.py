@@ -158,8 +158,9 @@ def library_is_fixed() -> bool:
 def delete_game(conn, game_id: int) -> None:
     """Delete a game and everything hanging off it (picks, then the draft).
 
-    No FK is ON DELETE CASCADE, so the order matters: picks -> games -> drafts
-    (`games.draft_id` references `drafts`, so the draft row goes last).
+    No FK is ON DELETE CASCADE, so the order matters: picks, position data
+    (game_packages, game_captures) -> games -> drafts (`games.draft_id`
+    references `drafts`, so the draft row goes last).
     """
     with conn.cursor() as cur:
         cur.execute("SELECT draft_id FROM games WHERE id = %s", (game_id,))
@@ -168,6 +169,8 @@ def delete_game(conn, game_id: int) -> None:
             return
         draft_id = row[0]
         cur.execute("DELETE FROM picks WHERE game_id = %s", (game_id,))
+        cur.execute("DELETE FROM game_packages WHERE game_id = %s", (game_id,))
+        cur.execute("DELETE FROM game_captures WHERE game_id = %s", (game_id,))
         cur.execute("DELETE FROM games WHERE id = %s", (game_id,))
         if draft_id is not None:
             cur.execute("DELETE FROM drafts WHERE id = %s", (draft_id,))

@@ -107,6 +107,27 @@ CREATE TABLE picks (
 );
 
 -- ----------------------------------------------------------------------
+-- game_captures / game_packages  (position data, = migration 006)
+-- One grid-minion capture per game (gzip JSON) and the scouting packages
+-- precomputed from it. See db/migrations/006_game_captures.sql.
+-- ----------------------------------------------------------------------
+CREATE TABLE game_captures (
+    game_id     INTEGER PRIMARY KEY REFERENCES games(id),
+    schema      VARCHAR(40) NOT NULL,
+    data        BYTEA NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE game_packages (
+    game_id     INTEGER NOT NULL REFERENCES games(id),
+    package     VARCHAR(40) NOT NULL,
+    version     VARCHAR(120) NOT NULL,
+    data        JSONB NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (game_id, package)
+);
+
+-- ----------------------------------------------------------------------
 -- schema_migrations  (which db/migrations/*.sql are already applied)
 -- Maintained by `python -m src.maintenance.migrate`. A fresh install already
 -- contains every migration below, so they are recorded as applied here.
@@ -120,7 +141,8 @@ INSERT INTO schema_migrations (filename) VALUES
     ('002_soloq_identity.sql'),
     ('003_api_indexes.sql'),
     ('004_picks_role.sql'),
-    ('005_picks_unique_and_migrations.sql');
+    ('005_picks_unique_and_migrations.sql'),
+    ('006_game_captures.sql');
 
 -- ----------------------------------------------------------------------
 -- Auxiliary indexes (idempotency is covered by the UNIQUEs above)

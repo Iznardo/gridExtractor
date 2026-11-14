@@ -40,6 +40,7 @@ from grid_minion.observers import (
 
 from src.common.roles import normalize_role, role_from_riot_id
 from src.db.reconcile import reconcile_player_roster
+from src.positions.store import store_game_positions
 from src.db.upsert import ensure_player, ensure_team
 
 from .queries import PLAYER_ROLES_BY_ID
@@ -888,6 +889,11 @@ def process_one_game(
         builds_data=builds.get_builds(),
         midgame_data=midgame.get_mid_game_stats(),
     )
+
+    # Position data for the scouting tabs, from the livestats already in
+    # memory (no extra download). Never blocks the game: failures are logged.
+    store_game_positions(conn, game_id, riot_livestats,
+                         series_id=str(series_id), game_number=game_number)
     return True
 
 
@@ -941,22 +947,31 @@ def run_series(
                     label, series_id, e)
 
     # Fragmented Riot LiveStats: in LPL this is not a single file per game but
-    # N fragments per series that must be grouped.
-    fragments_grouped = None
-    try:
-        frags = client_rest.get_riot_livestats_fragments(series_id)
-        if frags:
-            fragments_grouped = group_riot_livestats_fragments(
-                frags, expected_games=len(games)
-            )
-    except GridError:
-        pass
+    # N fragments per series that must be grouped. Downloaded only when a game
+    # has no single file: in other leagues the "fragments" are the per-game
+    # files themselves, and fetching them up front downloaded every livestats
+    # of the series twice and kept them all in memory.
+    fragments_cache: dict = {}
+
+    def _fragments_grouped():
+        if "value" not in fragments_cache:
+            fragments_cache["value"] = None
+            try:
+                frags = client_rest.get_riot_livestats_fragments(series_id)
+                if frags:
+                    fragments_cache["value"] = group_riot_livestats_fragments(
+                        frags, expected_games=len(games)
+                    )
+            except GridError:
+                pass
+        return fragments_cache["value"]
 
     def _riot_ls_for(game_number: int):
         """Single file first; fall back to fragments (LPL)."""
         ls = client_rest.get_riot_livestats(series_id, game_number)
         if ls is not None:
             return ls
+        fragments_grouped = _fragments_grouped()
         if (fragments_grouped
                 and fragments_grouped.get("confidence") != "low"):
             fg = fragments_grouped.get("games") or []
