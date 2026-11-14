@@ -1,0 +1,25 @@
+.riftmap {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.riftmap canvas {
+  width: 100%;
+  max-width: 100%;
+  aspect-ratio: 1 / 1;
+  height: auto;
+  display: block;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #111319;
+  cursor: crosshair;
+}
+
+.riftmap-readout {
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  min-height: 1.1em;
+}

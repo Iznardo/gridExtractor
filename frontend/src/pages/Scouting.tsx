@@ -11,6 +11,10 @@ import { TeamPicker } from "../components/TeamPicker";
 import { useScoutingContextSync } from "../lib/scoutingContext";
 import { RolePickSection } from "./RolePickSection";
 import { ScoutDashboard } from "./ScoutDashboard";
+import { JungleTab } from "./positions/JungleTab";
+import { LevelOneTab } from "./positions/LevelOneTab";
+import { ProximityTab } from "./positions/ProximityTab";
+import { SupportTab } from "./positions/SupportTab";
 import { TeamMatchups } from "./TeamMatchups";
 import { aggAsScoutPlayers, buildAggregate } from "./scouting/aggregate";
 import "./scouting.css";
@@ -28,7 +32,9 @@ const MEDIUM_LABELS: Record<Medium, string> = {
 type TabId = "official" | "scrim" | "soloq" | "aggregate";
 
 // Top-level Scouting windows (?view=). "dashboard" is the initial one.
-const VIEW_IDS = ["dashboard", "pool", "matchups", "blindcounter"] as const;
+const VIEW_IDS = [
+  "dashboard", "pool", "matchups", "blindcounter", "level1", "jungle", "support", "proximity",
+] as const;
 
 // Pool aggregation (buildAggregate/aggAsScoutPlayers) lives in
 // ./scouting/aggregate — shared with the Dashboard.
@@ -291,6 +297,27 @@ export function Scouting() {
           )}
         </DraftTab>
       ) : null,
+    },
+    // Position-based tabs (official games and scrims with livestats).
+    {
+      id: "level1",
+      label: "Level 1",
+      content: <LevelOneTab teamId={appliedTeamId} dateFrom={appliedDateFrom} dateTo={appliedDateTo} />,
+    },
+    {
+      id: "jungle",
+      label: "Jungle",
+      content: <JungleTab teamId={appliedTeamId} dateFrom={appliedDateFrom} dateTo={appliedDateTo} />,
+    },
+    {
+      id: "support",
+      label: "Support",
+      content: <SupportTab teamId={appliedTeamId} dateFrom={appliedDateFrom} dateTo={appliedDateTo} />,
+    },
+    {
+      id: "proximity",
+      label: "Proximity",
+      content: <ProximityTab teamId={appliedTeamId} dateFrom={appliedDateFrom} dateTo={appliedDateTo} />,
     },
   ];
 

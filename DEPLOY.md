@@ -193,6 +193,23 @@ docker compose up -d --build       # rebuilds api and web if they changed
 python -m src.maintenance.migrate  # applies new db/migrations/ files, if any
 ```
 
+**Position data (Scouting tabs Level 1, Jungle, Support, Proximity):**
+new games get it during extraction. Games extracted before it existed need a
+one-off backfill; it reads each game's livestats from GRID in streaming
+(~7 s per game) and can be stopped and rerun:
+
+```bash
+python -m src.maintenance.backfill_captures --dry-run           # what it would do
+python -m src.maintenance.backfill_captures --since 2026-06-01  # or --team <id>
+```
+
+After updating grid-minion or its cell map, rebuild the precomputed packages
+from the stored captures (no GRID downloads):
+
+```bash
+python -m src.maintenance.recompute_packages
+```
+
 ---
 
 ## 5. Automated extractors (cron, on the host)
