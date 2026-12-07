@@ -16,6 +16,6 @@ COPY src ./src
 
 EXPOSE 8000
 
-# Default CMD = production (no --reload). The `api` service in docker-compose
-# overrides it with --reload for development.
+# Production CMD (no --reload). docker-compose.dev.yml overrides it with
+# --reload and mounts ./src for development.
 CMD ["uvicorn", "src.api.main:app", "--host", "0.0.0.0", "--port", "8000"]

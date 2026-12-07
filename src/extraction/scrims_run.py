@@ -30,6 +30,7 @@ from src.db.conn import get_conn
 from src.discovery.run import build_client as build_graphql_client
 
 from ._persistence import RoleCache, RunStats
+from .memprofile import MemoryProfiler
 from .scrims import iter_scrim_series, process_scrim_series
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -53,6 +54,17 @@ def main() -> int:
         default=None,
         help="Only process scrims with startTimeScheduled >= this date.",
     )
+    parser.add_argument(
+        "--retry-discarded",
+        action="store_true",
+        help="Try again every game discarded earlier (discarded_games), not "
+             "only the ones due for their automatic retry.",
+    )
+    parser.add_argument(
+        "--profile-memory",
+        action="store_true",
+        help="Log memory use (RSS and Python peak) after every series.",
+    )
     args = parser.parse_args()
     since_iso = f"{args.since}T00:00:00Z" if args.since else None
 
@@ -65,6 +77,7 @@ def main() -> int:
     client_rest = GridRestClient(api_key=api_key)
 
     totals = RunStats()
+    memory = MemoryProfiler(args.profile_memory)
 
     with get_conn() as conn:
         # Refresh champions every run (idempotent). Fall back to whatever is in
@@ -89,6 +102,7 @@ def main() -> int:
                 r = process_scrim_series(
                     client_rest, client_gql, conn,
                     series_node, role_cache, champ_lookup,
+                    retry_discarded=args.retry_discarded,
                 )
                 totals.add(r)
                 conn.commit()
@@ -96,7 +110,9 @@ def main() -> int:
                 log.error("GridError on scrim %s: %s",
                           series_node.get("id"), e)
                 totals.errors += 1
+            memory.series_done(series_node.get("id"))
 
+    memory.finish()
     log.info("Scrim extraction complete. %s", totals)
     # Non-zero exit so cron/schedulers can tell a run with failures apart.
     return 1 if totals.errors else 0

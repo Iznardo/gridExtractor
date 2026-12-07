@@ -88,6 +88,9 @@ def process_scrim_series(
     series_node: dict,
     role_cache: RoleCache,
     champ_lookup: dict[str, int],
+    *,
+    atomic: bool = False,
+    retry_discarded: bool = False,
 ) -> SeriesResult:
     """Download and process every game of a scrim series."""
     return run_series(
@@ -95,4 +98,6 @@ def process_scrim_series(
         role_cache, champ_lookup,
         label="Scrim",
         cfg_for_game=_scrim_cfg,
+        atomic=atomic,
+        retry_discarded=retry_discarded,
     )

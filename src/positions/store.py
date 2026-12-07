@@ -147,26 +147,50 @@ def load_capture(conn: psycopg.Connection, game_id: int) -> GameCapture | None:
     return decode_capture(data)
 
 
-def store_game_positions(conn: psycopg.Connection, game_id: int,
-                         riot_livestats: Any, series_id: str | None = None,
-                         game_number: int | None = None) -> bool:
-    """Build the capture from already-downloaded livestats (list or iterator),
-    compute its packages and store both. Returns False when there was nothing
-    to capture. Errors are logged and swallowed: position data must never stop
-    a game from being inserted. The writes run in their own savepoint, so a
-    failed INSERT here does not abort the caller's transaction."""
+PreparedPositions = tuple  # (GameCapture, {package: data})
+
+
+def prepare_positions(riot_livestats: Any, series_id: str | None = None,
+                      game_number: int | None = None) -> PreparedPositions | None:
+    """Capture + packages from already-downloaded livestats, without touching
+    the DB (the extractor computes them before opening its write transaction).
+    None when there is nothing to capture. Errors are logged and swallowed:
+    position data must never stop a game from being inserted."""
     if not riot_livestats:
-        return False
+        return None
     try:
         capture = build_capture(riot_livestats, series_id=series_id, game_number=game_number)
         if capture.positions is None or not len(capture.positions):
-            return False
-        packages = compute_packages(capture)
+            return None
+        return capture, compute_packages(capture)
+    except Exception:
+        log.exception("Position data failed for series %s game %s; the game is "
+                      "kept without it.", series_id, game_number)
+        return None
+
+
+def save_positions(conn: psycopg.Connection, game_id: int,
+                   prepared: PreparedPositions | None) -> bool:
+    """Store what `prepare_positions` computed. The writes run in their own
+    savepoint, so a failed INSERT here does not abort the caller's
+    transaction (and is logged, not raised)."""
+    if prepared is None:
+        return False
+    capture, packages = prepared
+    try:
         with conn.transaction():
             save_capture(conn, game_id, capture)
             save_packages(conn, game_id, packages)
         return True
     except Exception:
-        log.exception("Position data failed for game %s (series %s game %s); "
-                      "the game is kept without it.", game_id, series_id, game_number)
+        log.exception("Storing position data failed for game %s; the game is "
+                      "kept without it.", game_id)
         return False
+
+
+def store_game_positions(conn: psycopg.Connection, game_id: int,
+                         riot_livestats: Any, series_id: str | None = None,
+                         game_number: int | None = None) -> bool:
+    """`prepare_positions` + `save_positions` in one call (backfill scripts)."""
+    return save_positions(conn, game_id,
+                          prepare_positions(riot_livestats, series_id, game_number))

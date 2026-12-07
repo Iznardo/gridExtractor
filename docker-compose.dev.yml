@@ -1,0 +1,14 @@
+# Development override: the API runs the code in ./src and reloads on every
+# edit, without rebuilding the image.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+#
+# Not for the server: there `docker compose up -d --build` runs the code
+# baked into the image, so a `git pull` or a half-edited file never restarts
+# or breaks the running API, and there is no file watcher using CPU.
+services:
+  api:
+    volumes:
+      - ./src:/app/src:ro
+    command:
+      ["uvicorn", "src.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]

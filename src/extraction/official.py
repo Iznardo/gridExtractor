@@ -92,6 +92,9 @@ def process_series(
     series_node: dict,
     role_cache: RoleCache,
     champ_lookup: dict[str, int],
+    *,
+    atomic: bool = False,
+    retry_discarded: bool = False,
 ) -> SeriesResult:
     """Download and process every game of an official series."""
     return run_series(
@@ -99,4 +102,6 @@ def process_series(
         role_cache, champ_lookup,
         label="Series",
         cfg_for_game=_official_cfg,
+        atomic=atomic,
+        retry_discarded=retry_discarded,
     )

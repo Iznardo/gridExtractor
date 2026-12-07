@@ -128,6 +128,24 @@ CREATE TABLE game_packages (
 );
 
 -- ----------------------------------------------------------------------
+-- discarded_games  (games of the GRID feed deliberately not inserted)
+-- Every game of a series has a known fate: inserted in `games`, or here with
+-- the reason. Retried after a few days or with --retry-discarded.
+-- ----------------------------------------------------------------------
+CREATE TABLE discarded_games (
+    grid_series_id  BIGINT NOT NULL,
+    block_number    SMALLINT NOT NULL,      -- position of the game in GRID's feed (1-based)
+    game_number     SMALLINT,               -- real number, NULL when it could not be resolved
+    game_type       VARCHAR(20) NOT NULL CHECK (game_type IN ('OFFICIAL','SCRIM')),
+    reason          VARCHAR(40) NOT NULL,
+    detail          TEXT,
+    first_seen      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_tried      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    attempts        INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY (grid_series_id, block_number)
+);
+
+-- ----------------------------------------------------------------------
 -- schema_migrations  (which db/migrations/*.sql are already applied)
 -- Maintained by `python -m src.maintenance.migrate`. A fresh install already
 -- contains every migration below, so they are recorded as applied here.
@@ -142,7 +160,8 @@ INSERT INTO schema_migrations (filename) VALUES
     ('003_api_indexes.sql'),
     ('004_picks_role.sql'),
     ('005_picks_unique_and_migrations.sql'),
-    ('006_game_captures.sql');
+    ('006_game_captures.sql'),
+    ('007_discarded_games.sql');
 
 -- ----------------------------------------------------------------------
 -- Auxiliary indexes (idempotency is covered by the UNIQUEs above)

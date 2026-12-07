@@ -26,17 +26,31 @@ Usage
     python -m src.maintenance.reprocess --only mismatch     # just the lost drafts
     python -m src.maintenance.reprocess --since 2026-07-01  # by extraction date
     python -m src.maintenance.reprocess --only mismatch --apply
+    python -m src.maintenance.reprocess --series 2922522 --apply   # whole series
+
+`--series` (repeatable) reprocesses every stored game of those series, e.g.
+the shifted games `audit_game_numbers` reports.
 
 Dry-run is the default: nothing is deleted until `--apply`. With `--apply` each
 affected game is deleted (picks -> game -> draft) and its series is downloaded
 and processed again; the other games of the series are untouched (idempotency
-skips them). If a reprocess fails midway the deleted games are simply missing,
-and a normal `run.py` / `scrims_run.py` pass will pick them up again.
+skips them).
+
+Each series is one transaction: the deletes and the reinserts are committed
+together, and only if every deleted game came back. If one did not (GRID no
+longer has its files, no winner...) or the reprocess fails, the whole series
+is rolled back and its games stay as they were. `--allow-loss` commits anyway
+(to drop junk games on purpose). `--backup-dir DIR` also writes the rows of
+each series' games, drafts and picks to DIR/<series>.json before deleting.
+
+The series' downloads run inside that transaction: a maintenance run is rare
+and short, and atomicity matters more here than a short transaction.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import os
 import sys
@@ -108,8 +122,17 @@ class RepairStats:
     games_deleted: int = 0
     games_reinserted: int = 0
     series_processed: int = 0
+    series_rolled_back: int = 0
     errors: int = 0
     kinds: dict = field(default_factory=lambda: defaultdict(int))
+
+
+class IncompleteReprocess(Exception):
+    """Not every deleted game came back: roll the series back."""
+
+    def __init__(self, missing: set[int]) -> None:
+        super().__init__(f"game(s) {sorted(missing)} did not come back")
+        self.missing = missing
 
 
 # ---------------------------------------------------------------------------
@@ -129,6 +152,21 @@ def find_affected(conn, *, kinds: set[str], since_iso: str | None) -> list[Affec
             found += [AffectedGame(**r, kind="mismatch") for r in cur.fetchall()]
     found.sort(key=lambda g: (g.created_at, g.id))
     return found
+
+
+_SQL_SERIES = """
+SELECT g.id, g.grid_series_id, g.game_number, g.game_type, g.date, g.created_at
+FROM games g
+WHERE g.grid_series_id = ANY(%(series)s)
+ORDER BY g.created_at, g.id
+"""
+
+
+def find_series_games(conn, series_ids: list[int]) -> list[AffectedGame]:
+    """Every stored game of these series (kind 'series')."""
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(_SQL_SERIES, {"series": series_ids})
+        return [AffectedGame(**r, kind="series") for r in cur.fetchall()]
 
 
 def library_is_fixed() -> bool:
@@ -176,6 +214,23 @@ def delete_game(conn, game_id: int) -> None:
             cur.execute("DELETE FROM drafts WHERE id = %s", (draft_id,))
 
 
+def backup_series(conn, backup_dir: Path, grid_series_id: int, game_ids: list[int]) -> Path:
+    """Write the rows of these games (games, drafts, picks) to a JSON file."""
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute("SELECT * FROM games WHERE id = ANY(%s) ORDER BY id", (game_ids,))
+        games = cur.fetchall()
+        draft_ids = [g["draft_id"] for g in games if g["draft_id"] is not None]
+        cur.execute("SELECT * FROM drafts WHERE id = ANY(%s) ORDER BY id", (draft_ids,))
+        drafts = cur.fetchall()
+        cur.execute("SELECT * FROM picks WHERE game_id = ANY(%s) ORDER BY id", (game_ids,))
+        picks = cur.fetchall()
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    path = backup_dir / f"{grid_series_id}.json"
+    path.write_text(json.dumps({"games": games, "drafts": drafts, "picks": picks},
+                               default=str, indent=1), encoding="utf-8")
+    return path
+
+
 def fetch_series_node(client_gql, grid_series_id: int) -> dict | None:
     """The series node in the same shape the extractors' paginated queries yield."""
     data = client_gql.query_central(SERIES_BY_ID, variables={"sid": str(grid_series_id)})
@@ -190,13 +245,16 @@ def reprocess_series(
     role_cache: RoleCache,
     champ_lookup: dict[str, int],
 ):
-    """Run the right extraction flow for this series (official or scrim)."""
+    """Run the right extraction flow for this series (official or scrim),
+    without committing (the caller owns the series' transaction)."""
     if (series_node.get("type") or "").upper() == "SCRIM":
         return process_scrim_series(
             client_rest, client_gql, conn, series_node, role_cache, champ_lookup,
+            atomic=True, retry_discarded=True,
         )
     return process_series(
         client_rest, client_gql, conn, series_node, role_cache, champ_lookup,
+        atomic=True, retry_discarded=True,
     )
 
 
@@ -208,8 +266,11 @@ def repair(
     *,
     role_cache: RoleCache,
     champ_lookup: dict[str, int],
+    allow_loss: bool = False,
+    backup_dir: Path | None = None,
 ) -> RepairStats:
-    """Delete every affected game and re-extract its series."""
+    """Delete every affected game and re-extract its series, one atomic
+    transaction per series (see the module docstring)."""
     stats = RepairStats(games_found=len(affected))
     for g in affected:
         stats.kinds[g.kind] += 1
@@ -219,6 +280,10 @@ def repair(
         by_series[g.grid_series_id].append(g)
 
     for grid_series_id, games in by_series.items():
+        # No transaction may be open here: then `conn.transaction()` below is
+        # a real transaction (committed at its end), not a savepoint of an
+        # ambient one that would be committed or lost elsewhere.
+        conn.commit()
         try:
             series_node = fetch_series_node(client_gql, grid_series_id)
         except GridError as e:
@@ -232,45 +297,52 @@ def repair(
             stats.errors += 1
             continue
 
+        if backup_dir is not None:
+            try:
+                path = backup_series(conn, backup_dir, grid_series_id, [g.id for g in games])
+                conn.commit()
+                log.info("Series %s: backup in %s.", grid_series_id, path)
+            except Exception:
+                conn.rollback()
+                log.exception("Series %s: backup failed, skipping (nothing "
+                              "deleted).", grid_series_id)
+                stats.errors += 1
+                continue
+
+        expected = {g.game_number for g in games}
         try:
             with conn.transaction():
                 for g in games:
                     delete_game(conn, g.id)
-                    stats.games_deleted += 1
                     log.info("Series %s game %d: deleted (games.id=%d, %s).",
                              grid_series_id, g.game_number, g.id, g.kind)
-        except Exception:
-            log.exception("Series %s: deletion failed, skipping reprocess.",
-                          grid_series_id)
-            conn.rollback()
+                result = reprocess_series(client_rest, client_gql, conn, series_node,
+                                          role_cache, champ_lookup)
+                missing = expected - result.inserted_numbers
+                if missing and not allow_loss:
+                    raise IncompleteReprocess(missing)
+        except IncompleteReprocess as e:
+            log.error("Series %s: %s (discarded=%d, errors=%d). Rolled back: its "
+                      "games stay as they were. Use --allow-loss to commit anyway.",
+                      grid_series_id, e, result.games_discarded, result.errors)
+            stats.series_rolled_back += 1
             stats.errors += 1
             continue
-
-        try:
-            result = reprocess_series(client_rest, client_gql, conn, series_node,
-                                      role_cache, champ_lookup)
         except Exception:
-            log.exception("Series %s: reprocess failed. Its %d deleted game(s) "
-                          "will be picked up by the next normal extraction run.",
-                          grid_series_id, len(games))
-            conn.rollback()
+            log.exception("Series %s: reprocess failed. Rolled back: its games "
+                          "stay as they were.", grid_series_id)
+            if not conn.closed:
+                conn.rollback()
+            stats.series_rolled_back += 1
             stats.errors += 1
             continue
-
-        # Same as run.py/scrims_run.py: the per-game `with conn.transaction()`
-        # inside process_one_game is a SAVEPOINT (the connection is already in
-        # an ambient transaction since autocommit=False), not a real commit.
-        # Without this, everything — the deletes above included — is silently
-        # discarded when the connection closes at the end of main().
-        conn.commit()
 
         stats.series_processed += 1
-        stats.games_reinserted += result.games_new
-        if result.games_new < len(games):
-            log.warning("Series %s: %d game(s) deleted but only %d reinserted "
-                        "(discarded=%d, errors=%d). Review manually.",
-                        grid_series_id, len(games), result.games_new,
-                        result.games_discarded, result.errors)
+        stats.games_deleted += len(games)
+        stats.games_reinserted += len(expected & result.inserted_numbers)
+        if missing:
+            log.warning("Series %s: committed with --allow-loss; game(s) %s are "
+                        "gone.", grid_series_id, sorted(missing))
 
     return stats
 
@@ -331,8 +403,23 @@ def main() -> int:
         help="Process at most N games (useful for a first controlled batch).",
     )
     parser.add_argument(
+        "--series", type=int, action="append", default=None, metavar="ID",
+        help="Reprocess every stored game of this GRID series (repeatable). "
+             "Replaces the jade/mismatch search.",
+    )
+    parser.add_argument(
         "--apply", action="store_true",
         help="Delete and reprocess. Without it the script only reports.",
+    )
+    parser.add_argument(
+        "--allow-loss", action="store_true",
+        help="Commit a series even if some deleted game does not come back "
+             "(default: roll the series back).",
+    )
+    parser.add_argument(
+        "--backup-dir", type=Path, default=None, metavar="DIR",
+        help="Before deleting, write each series' games/drafts/picks rows to "
+             "DIR/<series>.json.",
     )
     args = parser.parse_args()
 
@@ -340,7 +427,8 @@ def main() -> int:
     since_iso = f"{args.since}T00:00:00Z" if args.since else None
 
     with get_conn() as conn:
-        affected = find_affected(conn, kinds=kinds, since_iso=since_iso)
+        affected = (find_series_games(conn, args.series) if args.series
+                    else find_affected(conn, kinds=kinds, since_iso=since_iso))
         if args.limit is not None:
             affected = affected[: args.limit]
         _report(affected)
@@ -352,7 +440,7 @@ def main() -> int:
         if not affected:
             return 0
 
-        if not library_is_fixed():
+        if not args.series and not library_is_fixed():
             return 1
 
         api_key = os.environ.get("GRID_API_KEY")
@@ -374,11 +462,13 @@ def main() -> int:
         role_cache   = RoleCache(client_gql)
 
         stats = repair(conn, client_rest, client_gql, affected,
-                       role_cache=role_cache, champ_lookup=champ_lookup)
+                       role_cache=role_cache, champ_lookup=champ_lookup,
+                       allow_loss=args.allow_loss, backup_dir=args.backup_dir)
 
-    log.info("Done. found=%d deleted=%d reinserted=%d series=%d errors=%d",
-             stats.games_found, stats.games_deleted, stats.games_reinserted,
-             stats.series_processed, stats.errors)
+    log.info("Done. found=%d deleted=%d reinserted=%d series=%d rolled_back=%d "
+             "errors=%d", stats.games_found, stats.games_deleted,
+             stats.games_reinserted, stats.series_processed,
+             stats.series_rolled_back, stats.errors)
     return 1 if stats.errors else 0
 
 

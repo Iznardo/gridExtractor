@@ -435,9 +435,16 @@ docker compose up -d        # starts db + api + web
 docker compose up -d --build api   # rebuild after changing dependencies
 ```
 
-`src/` is mounted into the container with `--reload`, so editing API code
-reloads it live without rebuilding. The API is published on `API_PORT` (default
-`8000`). To run it outside Docker instead (e.g. quick local debugging):
+The API runs the code baked into the image, so after changing API code run
+`docker compose up -d --build api`. While developing, add the dev override to
+mount `src/` and reload on every edit:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+```
+
+The API is published on `API_PORT` (default `8000`). To run it outside Docker
+instead (e.g. quick local debugging):
 
 ```bash
 uvicorn src.api.main:app --reload
@@ -569,6 +576,27 @@ Notes:
 - Roster reconciliation (officials only) is protected by
   `players.last_update`. An older match can never overwrite roster data
   derived from a newer one, even if you run things out of order.
+- **Game numbers come from GRID's end-state.** Each game of the feed is
+  matched to its real `sequenceNumber` by its 10 picks; without a match,
+  the feed position is used only when the series has as many games as GRID
+  says finished, and checked against the champions of the Riot data
+  downloaded for it. `stats.meta.game_number_source` records which:
+  `fingerprint`, `positional_verified` or `positional_unverified`.
+  `python -m src.maintenance.audit_game_numbers` checks the games stored
+  before this (read-only).
+- **Discarded games are recorded.** A game not inserted on purpose (empty
+  draft, no winner, unresolved or mismatched number...) goes to
+  `discarded_games` with the reason, so its series counts as complete and is
+  not downloaded again every run. Discards are retried after 7 days (up to 4
+  times), or all of them with `--retry-discarded`.
+- **Reprocessing is atomic per series.** `python -m src.maintenance.reprocess`
+  deletes and re-extracts a series in one transaction, and rolls it back if
+  any deleted game does not come back (`--allow-loss` to commit anyway,
+  `--backup-dir` to keep a JSON copy of the rows, `--series ID` to redo a
+  whole series).
+- Each game is downloaded and computed first and written in a short
+  transaction of its own, committed right away; no transaction stays open
+  while downloading. `--profile-memory` logs the memory used per series.
 
 ## Known limitations
 
@@ -606,6 +634,7 @@ Notes:
 ├── requirements.lock          fully-pinned environment for reproducible deploys
 ├── LICENSE                    MIT
 ├── docker-compose.yml         PostgreSQL 16 + read-only API services
+├── docker-compose.dev.yml     Dev override: live src/ mount + uvicorn --reload
 ├── Dockerfile.api             image for the FastAPI service
 ├── .env.example               credentials template (copy to .env)
 ├── config/

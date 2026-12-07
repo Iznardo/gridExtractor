@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 
 import psycopg
@@ -40,9 +40,17 @@ from grid_minion.observers import (
 
 from src.common.roles import normalize_role, role_from_riot_id
 from src.db.reconcile import reconcile_player_roster
-from src.positions.store import store_game_positions
+from src.positions.store import PreparedPositions, prepare_positions, save_positions
 from src.db.upsert import ensure_player, ensure_team
 
+from . import game_numbers as gn
+from .discards import (
+    clear_discard,
+    is_due,
+    record_discard,
+    series_complete,
+    series_discards,
+)
 from .queries import PLAYER_ROLES_BY_ID
 
 log = logging.getLogger("extraction")
@@ -60,6 +68,9 @@ class SeriesResult:
     games_skipped: int = 0     # already in DB (idempotency, not an issue)
     games_discarded: int = 0   # bad data: empty draft, no winner, no participants
     errors: int = 0
+    # Real game numbers inserted on this run (reprocess checks that every
+    # game it deleted came back).
+    inserted_numbers: set[int] = field(default_factory=set)
 
 
 @dataclass
@@ -152,26 +163,39 @@ def game_in_db(conn: psycopg.Connection,
         return cur.fetchone() is not None
 
 
+def inserted_numbers(conn: psycopg.Connection, grid_series_id: int) -> set[int]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT game_number FROM games WHERE grid_series_id = %s",
+            (grid_series_id,),
+        )
+        return {r[0] for r in cur.fetchall() if r[0] is not None}
+
+
 def series_fully_in_db(
     conn: psycopg.Connection,
     grid_series_id: int,
     client_graphql: GridGraphQLClient,
     series_id: str,
+    *,
+    retry_discarded: bool = False,
 ) -> bool:
-    """True if every finished game of the series is already in the DB.
+    """True if every finished game of the series has a known fate: inserted,
+    or discarded on purpose and not due for a retry (see discards.py).
 
-    Calls get_series_state (lightweight GraphQL) and compares with the DB count.
+    Calls get_series_state (lightweight GraphQL) and compares with the DB.
     Returns False when undetermined (error), so nothing is skipped by mistake.
     """
-    db_count = count_games_in_db(conn, grid_series_id)
-    if db_count == 0:
+    inserted = inserted_numbers(conn, grid_series_id)
+    discards = series_discards(conn, grid_series_id)
+    if not inserted and not discards:
         return False
     try:
         state = client_graphql.get_series_state(series_id)
         if not state:
             return False
         finished = sum(1 for g in (state.get("games") or []) if g.get("finished"))
-        return db_count >= finished > 0
+        return series_complete(inserted, discards, finished, retry_all=retry_discarded)
     except GridError as e:
         log.warning("series_fully_in_db: get_series_state %s failed: %s",
                     series_id, e)
@@ -595,6 +619,41 @@ class GameAlreadyInDB(Exception):
     """
 
 
+class GameDiscarded(Exception):
+    """The game is not inserted on purpose (bad or unverifiable data).
+
+    `reason` is a short code stored in `discarded_games` (empty_draft,
+    no_winner, no_participants, game_number_mismatch...).
+    """
+
+    def __init__(self, reason: str, message: str) -> None:
+        super().__init__(message)
+        self.reason = reason
+
+
+@dataclass
+class GameBundle:
+    """Everything a game needs to be written, downloaded and computed before
+    any write transaction is opened (no network in the write phase)."""
+    game_number: int
+    number_source: str
+    cfg: "GameProcessingConfig"
+    draft_data: dict
+    draft_missing_reason: str | None
+    game_stats: dict
+    winner: str
+    participants: list
+    suspect_sides: set[str]
+    roles_observed: dict[int, str | None]
+    objectives: dict
+    wards: list
+    solokills: list
+    builds: dict
+    midgame: dict
+    duration_s: float | None
+    positions: PreparedPositions | None
+
+
 @dataclass
 class GameProcessingConfig:
     """Behavioral differences between the official and scrim flows.
@@ -678,9 +737,8 @@ def _assign_blue_red(participants: list,
     return team1_local, team2_local
 
 
-def process_one_game(
+def prepare_game(
     client_rest: GridRestClient,
-    conn: psycopg.Connection,
     series_node: dict,
     series_id: str,
     game_number: int,
@@ -691,12 +749,15 @@ def process_one_game(
     cfg: GameProcessingConfig,
     grid_game_state=None,
     riot_livestats=None,
-) -> bool:
-    """Process one game: observers -> auto-discovery -> INSERT.
+    number_source: str = gn.POSITIONAL,
+) -> GameBundle:
+    """Download phase of a game: GRID/Riot files, observers, checks, roles and
+    position data. Touches no DB. Raises GameDiscarded when the game must not
+    be inserted.
 
-    Flow shared by official and scrims; the differences live in `cfg`. Returns
-    True if inserted, False if skipped. Raises GameAlreadyInDB when insert_game
-    hits ON CONFLICT (to roll back the savepoint).
+    `number_source` is how `game_number` was resolved (game_numbers.py). A
+    positional number is checked here: the champions played (from the Riot
+    data downloaded for that number) must be the block's draft.
     """
     proc, teams, draft, stats, objs, wards, builds, midgame, solos = _build_processor()
 
@@ -713,37 +774,52 @@ def process_one_game(
         riot_livestats=riot_livestats,
     )
 
+    where = f"{cfg.label} {series_id} game {game_number}"
+
     # No draft events: either a real skip (official, or scrims that don't
     # allow it), or a blind-pick scrim — decided below, once we know cfg.
     draft_data = draft.get_draft()
     draft_missing_reason: str | None = None
     if not draft_data["draft_found"]:
         if not cfg.allow_missing_draft:
-            log.warning("%s %s game %d: empty draft (no draft events), skip.",
-                        cfg.label, series_id, game_number)
-            return False
+            raise GameDiscarded("empty_draft", f"{where}: empty draft (no draft events), skip.")
         draft_missing_reason = "no_draft_events"
 
     game_stats = stats.get_game_stats(teams)
     winner = game_stats["meta"].get("winner")
 
-    # Without a valid winner the game is not inserted; it stays in the logs for
-    # manual review (we prefer no game over biased data).
+    # Without a valid winner the game is not inserted; it stays in
+    # discarded_games for review (we prefer no game over biased data).
     if winner not in ("BLUE", "RED"):
-        log.warning("%s %s game %d: no winner (winner=%r), not inserted. "
-                    "Review manually.",
-                    cfg.label, series_id, game_number, winner)
-        return False
+        raise GameDiscarded("no_winner", f"{where}: no winner (winner={winner!r}), not inserted.")
 
     if game_stats["meta"].get("winner_source") == "gold_heuristic":
-        log.warning("%s %s game %d: winner from gold heuristic "
-                    "(suspect data).", cfg.label, series_id, game_number)
+        log.warning("%s: winner from gold heuristic (suspect data).", where)
 
     participants = _gather_participants(teams)
     if cfg.require_participants and not participants:
-        log.warning("%s %s game %d: no participants, skip.",
-                    cfg.label, series_id, game_number)
-        return False
+        raise GameDiscarded("no_participants", f"{where}: no participants, skip.")
+
+    # A positional number is only as good as the Riot data it brought: the
+    # champions played in game N must be the ones drafted in this block.
+    if number_source == gn.POSITIONAL:
+        drafted = draft_champ_ids(draft_data) if draft_data["draft_found"] else set()
+        played = played_champ_ids(participants, champ_lookup)
+        if len(drafted) == 10 and len(played) == 10:
+            if drafted == played:
+                number_source = gn.POSITIONAL_VERIFIED
+            elif not cfg.allow_missing_draft:
+                raise GameDiscarded(
+                    gn.MISMATCH,
+                    f"{where}: the Riot data for game {game_number} has other "
+                    "champions than this block's draft (shifted game number?).")
+            else:
+                # Scrims: a dodged draft also mismatches; handled below as
+                # draft_mismatch, the number stays unverified.
+                number_source = gn.POSITIONAL_UNVERIFIED
+        else:
+            number_source = gn.POSITIONAL_UNVERIFIED
+    game_stats["meta"]["game_number_source"] = number_source
 
     # Blind pick can also happen after a dodged draft: the feed keeps an
     # orphaned draft that does not match what was actually played. Only
@@ -753,11 +829,62 @@ def process_one_game(
         draft_missing_reason = draft_missing_reason_for(
             draft_data, participants, champ_lookup)
     if draft_missing_reason:
-        log.warning("%s %s game %d: draft not usable (%s), inserting with "
-                    "draft_id=NULL and pick_order=NULL.",
-                    cfg.label, series_id, game_number, draft_missing_reason)
+        log.warning("%s: draft not usable (%s), inserting with "
+                    "draft_id=NULL and pick_order=NULL.", where, draft_missing_reason)
         game_stats["meta"]["draft_missing_reason"] = draft_missing_reason
         draft_data = EMPTY_DRAFT
+
+    suspect_sides = smite_suspect_sides(participants, game_stats.get("players") or {})
+    for side in sorted(suspect_sides):
+        log.warning("%s side %s: derived JUNGLE has no Smite "
+                    "but a teammate does — participant order suspect, "
+                    "role=NULL for that side (roster and picks alike).", where, side)
+
+    # GRID's declared role per player (GraphQL), fetched here so the write
+    # phase needs no network.
+    roles_observed = {
+        int(p.grid_player_id): role_cache.role_for(int(p.grid_player_id), p.riot_id)
+        for p in participants if p.grid_player_id is not None
+    }
+
+    return GameBundle(
+        game_number=game_number,
+        number_source=number_source,
+        cfg=cfg,
+        draft_data=draft_data,
+        draft_missing_reason=draft_missing_reason,
+        game_stats=game_stats,
+        winner=winner,
+        participants=participants,
+        suspect_sides=suspect_sides,
+        roles_observed=roles_observed,
+        objectives=objs.get_all_objectives(),
+        wards=wards.get_wards(),
+        solokills=solos.get_solokills(),
+        builds=builds.get_builds(),
+        midgame=midgame.get_mid_game_stats(),
+        duration_s=_extract_duration_s(riot_summary_raw, tencent_raw, midgame),
+        # Position data for the scouting tabs, from the livestats already in
+        # memory (no extra download).
+        positions=prepare_positions(riot_livestats, series_id=str(series_id),
+                                    game_number=game_number),
+    )
+
+
+def write_game(
+    conn: psycopg.Connection,
+    series_node: dict,
+    series_id: str,
+    bundle: GameBundle,
+    champ_lookup: dict[str, int],
+) -> int:
+    """Write phase of a game: auto-discovery, reconciliation and INSERTs. No
+    network. Returns games.id; raises GameAlreadyInDB on ON CONFLICT (to roll
+    back the caller's savepoint)."""
+    cfg = bundle.cfg
+    game_number = bundle.game_number
+    participants = bundle.participants
+    draft_data = bundle.draft_data
 
     # --- Auto-discovery: teams ---
     series_teams_by_grid = {
@@ -801,12 +928,7 @@ def process_one_game(
     # of order and isn't protected by the chronological order that guards
     # team_id/starter (see F9, full_audit_2026-07-13.md). RoleCache is kept
     # only for ensure_player's metadata on newly discovered players.
-    suspect_sides = smite_suspect_sides(participants, game_stats.get("players") or {})
-    for side in sorted(suspect_sides):
-        log.warning("%s %s game %d side %s: derived JUNGLE has no Smite "
-                    "but a teammate does — participant order suspect, "
-                    "role=NULL for that side (roster and picks alike).",
-                    cfg.label, series_id, game_number, side)
+    suspect_sides = bundle.suspect_sides
 
     # --- Auto-discovery: players (+ reconciliation for official games only) ---
     game_date = parse_date(series_node["startTimeScheduled"])
@@ -822,7 +944,7 @@ def process_one_game(
         grid_pid = int(p.grid_player_id)
         team_local = (grid_team_id_to_local.get(int(p.grid_team_id))
                       if p.grid_team_id else None)
-        role_obs = role_cache.role_for(grid_pid, p.riot_id)
+        role_obs = bundle.roles_observed.get(grid_pid)
         role_game = (None if p.team_side in suspect_sides
                      else role_from_riot_id(p.riot_id))
         nickname = p.summoner_name or f"Player_{grid_pid}"
@@ -846,7 +968,7 @@ def process_one_game(
             )
 
     # --- INSERT draft / game / picks ---
-    draft_id = (None if draft_missing_reason
+    draft_id = (None if bundle.draft_missing_reason
                 else insert_draft(conn, draft_data, grid_team_id_to_local,
                                   champ_lookup))
 
@@ -854,18 +976,18 @@ def process_one_game(
         conn,
         series_node=series_node,
         game_number=game_number,
-        winner=winner,
-        version=game_stats["meta"].get("version"),
+        winner=bundle.winner,
+        version=bundle.game_stats["meta"].get("version"),
         team1_local=team1_local,
         team2_local=team2_local,
         draft_id=draft_id,
-        game_stats=game_stats,
-        objs_data=objs.get_all_objectives(),
-        wards_data=wards.get_wards(),
-        solokills_data=solos.get_solokills(),
+        game_stats=bundle.game_stats,
+        objs_data=bundle.objectives,
+        wards_data=bundle.wards,
+        solokills_data=bundle.solokills,
         game_type=cfg.game_type,
         tournament=cfg.tournament,
-        duration_s=_extract_duration_s(riot_summary_raw, tencent_raw, midgame),
+        duration_s=bundle.duration_s,
     )
 
     # ON CONFLICT -> roll back the savepoint so the just-inserted draft is not
@@ -879,22 +1001,56 @@ def process_one_game(
     insert_picks(
         conn,
         game_id=game_id,
-        winner=winner,
+        winner=bundle.winner,
         participants=participants,
         player_grid_to_local=player_grid_to_local,
-        game_stats=game_stats,
+        game_stats=bundle.game_stats,
         champ_lookup=champ_lookup,
         draft_data=draft_data,
         suspect_sides=suspect_sides,
-        builds_data=builds.get_builds(),
-        midgame_data=midgame.get_mid_game_stats(),
+        builds_data=bundle.builds,
+        midgame_data=bundle.midgame,
     )
 
-    # Position data for the scouting tabs, from the livestats already in
-    # memory (no extra download). Never blocks the game: failures are logged.
-    store_game_positions(conn, game_id, riot_livestats,
-                         series_id=str(series_id), game_number=game_number)
+    # Never blocks the game: failures are logged.
+    save_positions(conn, game_id, bundle.positions)
+    return game_id
+
+
+def process_one_game(
+    client_rest: GridRestClient,
+    conn: psycopg.Connection,
+    series_node: dict,
+    series_id: str,
+    game_number: int,
+    raw_game: list,
+    role_cache: RoleCache,
+    champ_lookup: dict[str, int],
+    *,
+    cfg: GameProcessingConfig,
+    grid_game_state=None,
+    riot_livestats=None,
+) -> bool:
+    """prepare_game + write_game in one call. True if inserted, False if
+    discarded. Raises GameAlreadyInDB on ON CONFLICT."""
+    try:
+        bundle = prepare_game(client_rest, series_node, series_id, game_number,
+                              raw_game, role_cache, champ_lookup, cfg=cfg,
+                              grid_game_state=grid_game_state,
+                              riot_livestats=riot_livestats)
+    except GameDiscarded as e:
+        log.warning("%s", e)
+        return False
+    write_game(conn, series_node, series_id, bundle, champ_lookup)
     return True
+
+
+def _end_reads(conn: psycopg.Connection, atomic: bool) -> None:
+    """Close the transaction the last SELECTs opened (autocommit=False), so no
+    transaction stays open while downloading. Not in atomic mode: there the
+    caller holds one transaction for the whole series on purpose."""
+    if not atomic and conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
+        conn.commit()
 
 
 def run_series(
@@ -907,21 +1063,32 @@ def run_series(
     *,
     label: str,
     cfg_for_game,
+    atomic: bool = False,
+    retry_discarded: bool = False,
 ) -> SeriesResult:
     """Download and process every game of a series (official or scrim).
 
     `cfg_for_game(series_node) -> GameProcessingConfig` resolves the per-game
     config (the official tournament depends on series_node). `label` is the
     series-level log prefix.
+
+    Each game is downloaded and computed first (no transaction open), then
+    written in a short transaction that is committed right away, and its data
+    is released before the next game. `atomic=True` (reprocess) commits
+    nothing: the caller holds a single transaction for the whole series, so a
+    series that does not come back whole can be rolled back.
     """
     series_id      = series_node["id"]
     grid_series_id = int(series_id)
     result         = SeriesResult()
+    cfg            = cfg_for_game(series_node)
 
-    if series_fully_in_db(conn, grid_series_id, client_graphql, series_id):
+    if series_fully_in_db(conn, grid_series_id, client_graphql, series_id,
+                          retry_discarded=retry_discarded):
         log.debug("%s %s: already complete in DB, skip.", label, series_id)
         result.skipped = True
         return result
+    _end_reads(conn, atomic)
 
     try:
         full = client_rest.get_grid_events(series_id)
@@ -936,15 +1103,29 @@ def run_series(
         return result
 
     games = split_grid_series(full)
-    log.info("%s %s: %d game(s).", label, series_id, len(games))
+    del full   # the blocks hold the events; don't keep a second copy
+    log.info("%s %s: %d game(s) in the feed.", label, series_id, len(games))
 
-    # GRID end-state: version + draftActions fallback (mainly LPL).
+    # GRID end-state: real game numbers, version and draftActions fallback
+    # (mainly LPL).
     grid_state = None
     try:
         grid_state = client_rest.get_grid_endstate(series_id)
     except GridError as e:
         log.warning("%s %s: get_grid_endstate failed: %s",
                     label, series_id, e)
+
+    # Which real game each block is (game_numbers.py).
+    end_state = gn.end_state_games(grid_state, champ_lookup)
+    series_state = None
+    if not end_state:
+        try:
+            series_state = client_graphql.get_series_state(series_id)
+        except GridError as e:
+            log.warning("%s %s: get_series_state failed: %s", label, series_id, e)
+    resolved = gn.resolve_game_numbers(
+        [gn.block_picks(g) for g in games], end_state,
+        gn.finished_games(end_state, series_state))
 
     # Fragmented Riot LiveStats: in LPL this is not a single file per game but
     # N fragments per series that must be grouped. Downloaded only when a game
@@ -979,37 +1160,83 @@ def run_series(
                 return fg[game_number - 1]
         return None
 
-    for i, raw_game in enumerate(games):
-        game_number = i + 1
+    def _discard(block: int, game_number: int | None, reason: str, detail: str) -> None:
+        log.warning("%s", detail)
+        result.games_discarded += 1
+        try:
+            with conn.transaction():
+                record_discard(conn, grid_series_id=grid_series_id, block_number=block,
+                               game_number=game_number, game_type=cfg.game_type,
+                               reason=reason, detail=detail)
+            _end_reads(conn, atomic)
+        except Exception:
+            log.exception("%s %s block %d: could not record the discard.",
+                          label, series_id, block)
+
+    discards = series_discards(conn, grid_series_id)
+
+    for i, res in enumerate(resolved):
+        block = i + 1
+        game_number = res.number
+
+        if game_number is None:
+            _discard(block, None, res.source,
+                     f"{label} {series_id} block {block}: real game number "
+                     f"not resolved ({res.source}), not inserted.")
+            games[i] = None
+            continue
 
         if game_in_db(conn, grid_series_id, game_number):
             log.debug("%s %s game %d: already in DB, skip.",
                       label, series_id, game_number)
             result.games_skipped += 1
+            games[i] = None
             continue
 
+        earlier = discards.get(block)
+        if earlier and not is_due(earlier, retry_all=retry_discarded):
+            log.debug("%s %s game %d: discarded earlier (%s), not due for a "
+                      "retry.", label, series_id, game_number, earlier.reason)
+            result.games_skipped += 1
+            games[i] = None
+            continue
+        _end_reads(conn, atomic)
+
+        # --- Download phase: no transaction open ---
+        try:
+            bundle = prepare_game(
+                client_rest, series_node, series_id, game_number, games[i],
+                role_cache, champ_lookup, cfg=cfg,
+                grid_game_state=(
+                    extract_grid_game_state(grid_state, game_number)
+                    if grid_state else None
+                ),
+                riot_livestats=_riot_ls_for(game_number),
+                number_source=res.source,
+            )
+        except GameDiscarded as e:
+            _discard(block, game_number, e.reason, str(e))
+            games[i] = None
+            continue
+        except Exception:
+            log.exception("%s %s game %d: unexpected failure, continuing.",
+                          label, series_id, game_number)
+            result.errors += 1
+            games[i] = None
+            continue
+        games[i] = None   # the block's events are in the bundle now
+
+        # --- Write phase: one short transaction, no network ---
         try:
             with conn.transaction():
-                inserted = process_one_game(
-                    client_rest, conn, series_node,
-                    series_id, game_number, raw_game,
-                    role_cache, champ_lookup,
-                    cfg=cfg_for_game(series_node),
-                    grid_game_state=(
-                        extract_grid_game_state(grid_state, game_number)
-                        if grid_state else None
-                    ),
-                    riot_livestats=_riot_ls_for(game_number),
-                )
-            if inserted:
-                result.games_new += 1
-                log.info("%s %s game %d: inserted.",
-                         label, series_id, game_number)
-            else:
-                # process_one_game returned False: bad data (empty draft, no
-                # winner, no participants), not an idempotency skip.
-                result.games_discarded += 1
-
+                write_game(conn, series_node, series_id, bundle, champ_lookup)
+                clear_discard(conn, grid_series_id=grid_series_id,
+                              block_number=block, game_number=game_number)
+            _end_reads(conn, atomic)
+            result.games_new += 1
+            result.inserted_numbers.add(game_number)
+            log.info("%s %s game %d: inserted (number: %s).",
+                     label, series_id, game_number, bundle.number_source)
         except GameAlreadyInDB as e:
             log.info("%s", e)
             result.games_skipped += 1
@@ -1017,5 +1244,7 @@ def run_series(
             log.exception("%s %s game %d: unexpected failure, continuing.",
                           label, series_id, game_number)
             result.errors += 1
+        finally:
+            del bundle
 
     return result
