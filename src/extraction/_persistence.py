@@ -123,6 +123,10 @@ class RoleCache:
         self._client = client
 
     def role_for(self, grid_player_id: int, riot_id: int) -> str | None:
+        return self.declared(grid_player_id) or role_from_riot_id(riot_id)
+
+    def declared(self, grid_player_id: int) -> str | None:
+        """GRID's declared role for the player, without the riot_id fallback."""
         if grid_player_id not in self._cache:
             try:
                 data = self._client.query_central(
@@ -137,7 +141,7 @@ class RoleCache:
                             grid_player_id, e)
                 self._cache[grid_player_id] = None
 
-        return self._cache[grid_player_id] or role_from_riot_id(riot_id)
+        return self._cache[grid_player_id]
 
 
 # ---------------------------------------------------------------------------
@@ -721,6 +725,43 @@ def _gather_participants(teams: TeamsObserver) -> list:
     ]
 
 
+def drop_shared_grid_ids(participants: list, declared_role, where: str) -> list[int]:
+    """Two participants with the same GRID player id: keep at most one.
+
+    GRID sometimes links two in-game accounts to one player (seen in scrims
+    and officials). A player plays once per game (`picks` is unique on
+    game+player), so only the participant whose seat matches the player's
+    GRID-declared role keeps the id. The others lose it, which makes the
+    write phase skip their pick: the real player behind them is unknown. With
+    no declared role, or several seats matching it, nobody keeps it (a missing
+    pick beats one credited to the wrong player).
+
+    `declared_role(grid_player_id) -> role | None`. Returns the riot_ids that
+    lost their id.
+    """
+    by_id: dict[int, list] = {}
+    for p in participants:
+        if p.grid_player_id is not None:
+            by_id.setdefault(int(p.grid_player_id), []).append(p)
+
+    dropped: list[int] = []
+    for grid_pid, group in by_id.items():
+        if len(group) < 2:
+            continue
+        role = declared_role(grid_pid)
+        matches = [p for p in group if role and role_from_riot_id(p.riot_id) == role]
+        keep = matches[0] if len(matches) == 1 else None
+        for p in group:
+            if p is keep:
+                continue
+            log.warning("%s: GRID player %d is on %d participants; dropping riot_id=%d "
+                        "(%s, seat %s, declared role %s).", where, grid_pid, len(group),
+                        p.riot_id, p.champion_name, role_from_riot_id(p.riot_id), role)
+            p.grid_player_id = None
+            dropped.append(p.riot_id)
+    return dropped
+
+
 def _assign_blue_red(participants: list,
                      grid_team_id_to_local: dict[int, int]
                      ) -> tuple[int | None, int | None]:
@@ -799,6 +840,7 @@ def prepare_game(
     participants = _gather_participants(teams)
     if cfg.require_participants and not participants:
         raise GameDiscarded("no_participants", f"{where}: no participants, skip.")
+    drop_shared_grid_ids(participants, role_cache.declared, where)
 
     # A positional number is only as good as the Riot data it brought: the
     # champions played in game N must be the ones drafted in this block.
