@@ -296,6 +296,12 @@ def test_vision(capture):
     from src.positions.vision import game_vision, ward_ends
     ends = ward_ends(capture)
     assert ends and all(end >= capture.events[i]["t"] for i, (end, _) in ends.items())
+    # A ward is never killed by its own team: the pairing in ward_ends must respect that.
+    assert all(
+        k["side"] != capture.events[i]["side"]
+        for i, (end, why) in ends.items() if why == "killed"
+        for k in capture.events if k["kind"] == "ward_killed" and k["t"] == end
+    )
     v = game_vision(capture, "BLUE")
     assert v["wards"] and all(w["type"] in ("control", "sight", "yellowTrinket", "blueTrinket") for w in v["wards"])
     assert all(w["t_end"] >= w["t"] and w["end"] in ("killed", "expired", "game_end") for w in v["wards"])
