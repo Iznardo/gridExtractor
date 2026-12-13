@@ -1,4 +1,5 @@
 .riftmap {
+  position: relative;
   margin: 0;
   display: flex;
   flex-direction: column;
@@ -14,12 +15,33 @@
   display: block;
   border-radius: 8px;
   border: 1px solid var(--border);
-  background: #111319;
+  background: var(--map-bg);
   cursor: crosshair;
 }
 
 .riftmap-readout {
-  font-size: 0.72rem;
+  font-size: var(--fs-label);
   font-variant-numeric: tabular-nums;
   min-height: 1.1em;
 }
+
+/* Hover tooltip for markers and paths. */
+.riftmap-tip {
+  position: absolute;
+  transform: translate(12px, -50%);
+  max-width: 18rem;
+  pointer-events: none;
+  background: rgba(11, 13, 18, 0.95);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.35rem 0.55rem;
+  font-size: var(--fs-small);
+  line-height: 1.35;
+  color: var(--text);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  z-index: 2;
+}
+.riftmap-tip-hint { display: block; color: var(--muted); font-size: var(--fs-label); margin-top: 0.15rem; }
+
+.minimap { display: block; aspect-ratio: 1 / 1; height: auto; border-radius: 6px; border: 1px solid var(--border); background: var(--map-bg); }
+.minimap.selected { border-color: var(--blue); }

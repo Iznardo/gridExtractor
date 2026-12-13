@@ -9,7 +9,7 @@ import "./filters.css";
 // ID<->name resolution lives here, not in the parent.
 
 function teamLabel(t: Team) {
-  return t.tag ? `${t.tag} — ${t.name}` : t.name;
+  return t.tag ? `${t.tag} · ${t.name}` : t.name;
 }
 
 export function TeamPicker({
@@ -120,7 +120,8 @@ export function TeamPicker({
         value={displayValue}
         placeholder={placeholder}
         autoComplete="off"
-        size={16}
+        // Grows with the picked team so its name is never cut (16–28 chars).
+        size={Math.min(28, Math.max(16, (selectedTeam ? teamLabel(selectedTeam) : "").length + 1))}
         onChange={(e) => {
           setQuery(e.target.value);
           setOpen(true);

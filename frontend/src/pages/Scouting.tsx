@@ -13,11 +13,12 @@ import { RolePickSection } from "./RolePickSection";
 import { ScoutDashboard } from "./ScoutDashboard";
 import { JungleTab } from "./positions/JungleTab";
 import { LevelOneTab } from "./positions/LevelOneTab";
-import { ProximityTab } from "./positions/ProximityTab";
 import { SupportTab } from "./positions/SupportTab";
+import { VisionTab } from "./positions/VisionTab";
 import { TeamMatchups } from "./TeamMatchups";
 import { aggAsScoutPlayers, buildAggregate } from "./scouting/aggregate";
 import "./scouting.css";
+import { errorText } from "../api/client";
 
 // ---- constants ----
 
@@ -33,7 +34,7 @@ type TabId = "official" | "scrim" | "soloq" | "aggregate";
 
 // Top-level Scouting windows (?view=). "dashboard" is the initial one.
 const VIEW_IDS = [
-  "dashboard", "pool", "matchups", "blindcounter", "level1", "jungle", "support", "proximity",
+  "dashboard", "pool", "matchups", "blindcounter", "level1", "jungle", "support", "vision",
 ] as const;
 
 // Pool aggregation (buildAggregate/aggAsScoutPlayers) lives in
@@ -244,7 +245,7 @@ export function Scouting() {
   ];
 
   // "Pool" window content: skeleton while loading, then the tabs box.
-  const poolWindow = isFetching ? (
+  const poolWindow = isFetching && !pool ? (
     <ScoutingSkeleton />
   ) : pool ? (
     <div className="scout-box">
@@ -257,15 +258,15 @@ export function Scouting() {
   const windowTabs = [
     {
       id: "dashboard",
-      label: "Dashboard",
+      label: "Dashboard", group: "Draft",
       content: appliedTeamId != null ? (
         <ScoutDashboard teamId={appliedTeamId} dateFrom={appliedDateFrom} dateTo={appliedDateTo} />
       ) : null,
     },
-    { id: "pool", label: "Champion pool", content: poolWindow },
+    { id: "pool", label: "Champion pool", group: "Draft", content: poolWindow },
     {
       id: "matchups",
-      label: "Matchups",
+      label: "Lane matchups", group: "Draft",
       content: appliedTeamId != null ? (
         <DraftTab
           teamId={appliedTeamId}
@@ -280,7 +281,7 @@ export function Scouting() {
     },
     {
       id: "blindcounter",
-      label: "Blind/Counter",
+      label: "Blind/Counter", group: "Draft",
       content: appliedTeamId != null ? (
         <DraftTab
           teamId={appliedTeamId}
@@ -301,23 +302,23 @@ export function Scouting() {
     // Position-based tabs (official games and scrims with livestats).
     {
       id: "level1",
-      label: "Level 1",
+      label: "Level 1", group: "Map",
       content: <LevelOneTab teamId={appliedTeamId} dateFrom={appliedDateFrom} dateTo={appliedDateTo} />,
     },
     {
       id: "jungle",
-      label: "Jungle",
+      label: "Jungle", group: "Map",
       content: <JungleTab teamId={appliedTeamId} dateFrom={appliedDateFrom} dateTo={appliedDateTo} />,
     },
     {
       id: "support",
-      label: "Support",
+      label: "Support", group: "Map",
       content: <SupportTab teamId={appliedTeamId} dateFrom={appliedDateFrom} dateTo={appliedDateTo} />,
     },
     {
-      id: "proximity",
-      label: "Proximity",
-      content: <ProximityTab teamId={appliedTeamId} dateFrom={appliedDateFrom} dateTo={appliedDateTo} />,
+      id: "vision",
+      label: "Vision", group: "Map",
+      content: <VisionTab teamId={appliedTeamId} dateFrom={appliedDateFrom} dateTo={appliedDateTo} />,
     },
   ];
 
@@ -353,15 +354,16 @@ export function Scouting() {
       )}
 
       <p
-        className={"status" + (error && activeView === "pool" ? " error" : "")}
+        className={"status" + (error && activeView === "pool" ? " error" : "")
+          + (appliedTeamId != null && !(activeView === "pool" && (error || (isFetching && !pool))) ? " is-empty" : "")}
         role="status"
         aria-live="polite"
       >
         {appliedTeamId == null
           ? "Pick a team to start."
           : activeView === "pool" && error
-            ? <>{(error as Error).message} <button type="button" className="btn-ghost btn-ghost-sm" onClick={() => refetch()}>Retry</button></>
-            : activeView === "pool" && isFetching
+            ? <>{errorText(error)} <button type="button" className="btn-ghost btn-ghost-sm" onClick={() => refetch()}>Retry</button></>
+            : activeView === "pool" && isFetching && !pool
               ? "Loading…"
               : " "}
       </p>

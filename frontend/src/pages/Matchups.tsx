@@ -17,7 +17,9 @@ import { Select } from "../components/Select";
 import { ChampIcon, ItemIcon, RuneIcon } from "../components/icons";
 import { useChampMaps } from "../lib/champs";
 import type { Matchup, MatchupSide } from "../api/types";
+import { errorText } from "../api/client";
 import "./matchups.css";
+import { Expand } from "../components/Expand";
 import "../pages/drafts.css"; // empty/skeleton styles
 
 function numParam(v: string | null): number | undefined {
@@ -214,7 +216,7 @@ function MatchupRow({ m }: { m: Matchup }) {
         </div>
       </div>
 
-      {open && (
+      <Expand open={open}>
         <div className="mu-detail">
           <div className={"mu-builds" + (buildSides.length > 2 ? " quad" : "")}>
             {buildSides.map((side, i) => (
@@ -222,7 +224,7 @@ function MatchupRow({ m }: { m: Matchup }) {
             ))}
           </div>
         </div>
-      )}
+      </Expand>
     </div>
   );
 }
@@ -564,7 +566,7 @@ export function Matchups() {
             options={[
               { value: "", label: "All" },
               { value: "OFFICIAL", label: "Official" },
-              { value: "SCRIM", label: "Scrim" },
+              { value: "SCRIM", label: "Scrims" },
               { value: "SOLOQ", label: "SoloQ" },
             ]}
           />
@@ -623,7 +625,7 @@ export function Matchups() {
           <div className="empty">
             <AlertTriangle className="empty-icon" size={36} />
             <p className="empty-title">Failed to load</p>
-            <p className="empty-sub">{(error as Error).message}</p>
+            <p className="empty-sub">{errorText(error)}</p>
             <button type="button" className="btn-ghost" onClick={() => refetch()}>
               Retry
             </button>

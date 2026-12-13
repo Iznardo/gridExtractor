@@ -7,7 +7,7 @@
   padding: 4rem 1.2rem;
   text-align: center;
 }
-.empty-title { font-size: 1rem; font-weight: 600; margin: 0; }
+.empty-title { font-size: var(--fs-base); font-weight: 600; margin: 0; }
 .empty-sub { color: var(--muted); margin: 0; max-width: 38ch; line-height: 1.55; }
 .empty-icon { opacity: 0.45; display: block; margin-bottom: 0.15rem; }
 

@@ -6,6 +6,7 @@ import type { MatchupEntry, RolePickEntry } from "../api/types";
 import { ChampIcon } from "../components/icons";
 import { wrArrow, wrStatus } from "../lib/winrate";
 import "./role-pick-section.css";
+import { Expand } from "../components/Expand";
 
 const ROLES = ["TOP", "JUNGLE", "MID", "ADC", "SUPPORT"] as const;
 const ROLE_LABEL: Record<string, string> = {
@@ -55,8 +56,8 @@ function DetailPanel({
 
   const label =
     type === "blind"
-      ? `Picked as blind pick ${champ.games}g · WR ${champ.win_rate != null ? champ.win_rate.toFixed(1) + "%" : "—"} — Counterpicks faced:`
-      : `Picked as counterpick ${champ.games}g · WR ${champ.win_rate != null ? champ.win_rate.toFixed(1) + "%" : "—"} — Blind picks answered:`;
+      ? `Picked as blind pick ${champ.games}g · WR ${champ.win_rate != null ? champ.win_rate.toFixed(1) + "%" : "—"}. Counterpicks faced:`
+      : `Picked as counterpick ${champ.games}g · WR ${champ.win_rate != null ? champ.win_rate.toFixed(1) + "%" : "—"}. Blind picks answered:`;
 
   return (
     <div className="rps-detail-panel" role="region" aria-label="Matchup detail">
@@ -77,7 +78,7 @@ function DetailPanel({
             <AlertTriangle size={14} />
             <span>Could not load matchups.</span>
           </div>
-        ) : isFetching ? (
+        ) : isFetching && !data ? (
           <div className="rps-detail-skeleton">
             {Array.from({ length: 5 }).map((_, i) => (
               <div key={i} className="rps-skel-row" />
@@ -125,12 +126,12 @@ function RoleColumn({
     <div className="rps-col">
       <div className="rps-col-head">{ROLE_LABEL[role] ?? role}</div>
       <ul className="rps-col-list">
-        {visible.map((e) => {
+        {visible.map((e, i) => {
           const isSelected = selected === e.champ_id;
           return (
             <li
               key={e.champ_id}
-              className={"rps-entry" + (isSelected ? " rps-entry--selected" : "")}
+              className={"rps-entry" + (isSelected ? " rps-entry--selected" : "") + (i >= initialLimit ? " xp-item" : "")}
               onClick={() => onSelect(isSelected ? null : e, role)}
               role="button"
               tabIndex={0}
@@ -170,11 +171,14 @@ export function RolePickSection({
   initialLimit: number;
 }) {
   const [selected, setSelected] = useState<{ champ: RolePickEntry; role: string } | null>(null);
+  // The panel keeps showing the last pick while it rolls up after a close.
+  const [panel, setPanel] = useState<{ champ: RolePickEntry; role: string } | null>(null);
   const { data, isFetching, error } = useRolePicks(type, filters, true);
 
   const title = type === "blind" ? "Blind Picks" : "Counterpicks";
 
   function handleSelect(entry: RolePickEntry | null, role: string) {
+    if (entry) setPanel({ champ: entry, role });
     setSelected((prev) =>
       prev?.champ.champ_id === entry?.champ_id && prev?.role === role
         ? null
@@ -196,7 +200,7 @@ export function RolePickSection({
           <div className="rps-grid">
             {ROLES.map((role) => {
               const entries = data?.[role] ?? [];
-              return isFetching ? (
+              return isFetching && !data ? (
                 <div key={role} className="rps-col">
                   <div className="rps-col-head">{ROLE_LABEL[role]}</div>
                   <div className="rps-col-skel">
@@ -225,15 +229,18 @@ export function RolePickSection({
             })}
           </div>
 
-          {selected && (
-            <DetailPanel
-              champ={selected.champ}
-              role={selected.role}
-              type={type}
-              filters={filters}
-              onClose={() => setSelected(null)}
-            />
-          )}
+          <Expand open={selected != null} anchor="self">
+            {panel && (
+              <DetailPanel
+                key={`${panel.role}-${panel.champ.champ_id}`}
+                champ={panel.champ}
+                role={panel.role}
+                type={type}
+                filters={filters}
+                onClose={() => setSelected(null)}
+              />
+            )}
+          </Expand>
         </>
       )}
     </section>

@@ -101,6 +101,7 @@ function MatchupEntryRow({
   roleLabel,
   teamId,
   ctx,
+  fresh = false,
 }: {
   entry: TeamMatchupEntry;
   roleBase: BaselineEntry | undefined;
@@ -108,6 +109,8 @@ function MatchupEntryRow({
   roleLabel: string;
   teamId?: number;
   ctx: CtxFilters;
+  /** Revealed by "+N more": fades in. */
+  fresh?: boolean;
 }) {
   const { restGames, restWr, deltaRest } = computeRefs(entry, roleBase);
   const ourName = entry.our_champ_name ?? `#${entry.our_champ_id}`;
@@ -138,7 +141,7 @@ function MatchupEntryRow({
 
   return (
     <li
-      className="tm-entry"
+      className={"tm-entry" + (fresh ? " xp-item" : "")}
       tabIndex={0}
       aria-label={ariaLabel}
       onMouseEnter={() => setActive(true)}
@@ -257,8 +260,9 @@ function Column({
       ) : (
         <>
           <ul className="tm-col-list">
-            {visible.map((e) => (
+            {visible.map((e, i) => (
               <MatchupEntryRow
+                fresh={i >= COL_LIMIT}
                 key={`${e.our_champ_id}-${e.opp_champ_id}`}
                 entry={e}
                 roleBase={roleBaseline[e.our_champ_id]}
@@ -313,7 +317,7 @@ export function TeamMatchups({ filters }: { filters: StatsFilters }) {
           role={role}
           entries={data?.matchups[role] ?? []}
           roleBaseline={data?.baseline?.[role] ?? {}}
-          loading={isFetching}
+          loading={isFetching && !data}
           teamId={filters.team_id}
           ctx={ctx}
         />

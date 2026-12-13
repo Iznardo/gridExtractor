@@ -31,7 +31,7 @@
 /* generic reused tables (scoreboard) */
 table.grid {
   width: 100%;
-  font-size: 0.82rem;
+  font-size: var(--fs-body);
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -47,7 +47,7 @@ table.grid td {
 table.grid th {
   background: var(--panel2);
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: var(--fs-label);
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
@@ -65,7 +65,7 @@ table.grid th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .scoreboard { display: flex; flex-direction: column; gap: 1rem; }
 .sb-block { }
 .sb-side { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem; }
-.sb-team { font-weight: 600; font-size: 0.88rem; }
+.sb-team { font-weight: 600; font-size: var(--fs-body); }
 
 /* lane gold diff colors */
 .gd-pos { color: var(--gd-pos); font-weight: 600; }
@@ -87,7 +87,7 @@ table.grid th.num { text-align: right; font-variant-numeric: tabular-nums; }
   gap: 0.4rem;
 }
 .rc-head { display: flex; align-items: center; gap: 0.4rem; }
-.rc-head .pname { font-weight: 600; font-size: 0.85rem; }
+.rc-head .pname { font-weight: 600; font-size: var(--fs-body); }
 .rc-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .rc-row.shards { opacity: 0.9; }
 
@@ -113,11 +113,11 @@ table.grid th.num { text-align: right; font-variant-numeric: tabular-nums; }
   align-items: center;
   gap: 5px;
   padding: 4px 10px 4px 5px;
-  border-radius: 9999px;
+  border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--panel2);
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
   transition: border-color 120ms, color 120ms;
   cursor: pointer;
 }
@@ -139,21 +139,21 @@ table.grid th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 .build-order { display: flex; flex-wrap: wrap; gap: 8px; }
 .bo-item { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.bo-ts { font-size: 0.62rem; color: var(--muted); }
+.bo-ts { font-size: var(--fs-label); color: var(--muted); }
 
 /* skill order grid */
 .skillgrid { display: flex; flex-direction: column; gap: 3px; }
 .sg-row { display: flex; align-items: center; gap: 3px; }
-.sg-key { width: 16px; font-weight: 700; font-size: 0.75rem; color: var(--muted); }
+.sg-key { width: 16px; font-weight: 700; font-size: var(--fs-small); color: var(--muted); }
 .sg-cell {
   width: 18px; height: 18px;
   border: 1px solid var(--border);
-  border-radius: 3px;
-  font-size: 0.62rem;
+  border-radius: 4px;
+  font-size: var(--fs-micro);
   display: flex; align-items: center; justify-content: center;
-  color: #000; font-weight: 700;
+  color: var(--ink); font-weight: 700;
 }
-.sg-cell.hit.Q { background: var(--skill-q); color: #000; }
-.sg-cell.hit.W { background: var(--skill-w); color: #000; }
-.sg-cell.hit.E { background: var(--skill-e); color: #000; }
-.sg-cell.hit.R { background: var(--skill-r); color: #000; }
+.sg-cell.hit.Q { background: var(--skill-q); color: var(--ink); }
+.sg-cell.hit.W { background: var(--skill-w); color: var(--ink); }
+.sg-cell.hit.E { background: var(--skill-e); color: var(--ink); }
+.sg-cell.hit.R { background: var(--skill-r); color: var(--ink); }

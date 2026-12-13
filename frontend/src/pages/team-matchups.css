@@ -20,7 +20,7 @@
 .tm-col:last-child { border-right: none; }
 
 .tm-col-head {
-  font-size: 0.68rem;
+  font-size: var(--fs-label);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -38,7 +38,7 @@
 }
 
 .tm-col-empty {
-  font-size: 0.75rem;
+  font-size: var(--fs-small);
   color: var(--muted);
   padding: 10px;
   margin: 0;
@@ -64,7 +64,7 @@
 .tm-side { display: flex; align-items: center; gap: 6px; min-width: 0; }
 
 .tm-champ-name {
-  font-size: 0.78rem;
+  font-size: var(--fs-small);
   font-weight: 500;
   color: var(--text);
   overflow: hidden;
@@ -73,11 +73,11 @@
 }
 
 .tm-opp {
-  font-size: 0.72rem;
+  font-size: var(--fs-label);
   padding-left: 2px;
 }
 .tm-vs {
-  font-size: 0.62rem;
+  font-size: var(--fs-label);
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -98,12 +98,12 @@
   margin-left: auto;
 }
 .tm-games {
-  font-size: 0.7rem;
+  font-size: var(--fs-label);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 .tm-wr {
-  font-size: 0.72rem;
+  font-size: var(--fs-label);
   font-variant-numeric: tabular-nums;
   min-width: 34px;
   text-align: right;
@@ -113,7 +113,7 @@
 .tm-wr-pos     { color: var(--win); }
 .tm-wr-neg     { color: var(--red-text); }
 .tm-wr-neutral { color: var(--muted); }
-.tm-wr-arrow   { font-size: 0.6rem; margin-right: 2px; }
+.tm-wr-arrow   { font-size: var(--fs-micro); margin-right: 2px; }
 
 /* Delta popover — appears on hover/focus of the entry. Grows to the right
    (max-content) because it now carries three references + a delta column and
@@ -154,7 +154,7 @@
   grid-template-columns: 1fr auto auto;
   align-items: baseline;
   gap: 10px;
-  font-size: 0.7rem;
+  font-size: var(--fs-label);
   line-height: 1.65;
 }
 .tm-pop-label {
@@ -192,13 +192,13 @@
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
   gap: 8px;
-  font-size: 0.7rem;
+  font-size: var(--fs-label);
   font-variant-numeric: tabular-nums;
   line-height: 1.55;
 }
 .tm-lane-head {
   color: var(--muted);
-  font-size: 0.62rem;
+  font-size: var(--fs-label);
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
@@ -216,7 +216,7 @@
   display: block;
   width: 100%;
   padding: 5px 8px;
-  font-size: 0.72rem;
+  font-size: var(--fs-label);
   color: var(--muted);
   background: none;
   border: none;
@@ -252,7 +252,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
   color: var(--muted);
   padding: 0.75rem 1.2rem;
 }

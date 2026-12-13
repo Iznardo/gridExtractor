@@ -1,7 +1,7 @@
 /* WR legend */
 .po-legend {
   padding: 0.35rem 1.2rem 0.1rem;
-  font-size: 0.68rem;
+  font-size: var(--fs-label);
   color: var(--muted);
 }
 
@@ -15,7 +15,7 @@
 /* ── blue / red section ─────────────────────────────────────────────────── */
 
 .po-section-label {
-  font-size: 0.68rem;
+  font-size: var(--fs-label);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -56,7 +56,7 @@
 .po-col-head {
   padding: 5px 10px;
   font-weight: 700;
-  font-size: 0.78rem;
+  font-size: var(--fs-small);
   text-align: center;
   letter-spacing: 0.03em;
   flex-shrink: 0;
@@ -77,7 +77,7 @@
   gap: 6px;
   padding: 4px 8px;
   border-bottom: 1px solid var(--border);
-  font-size: 0.78rem;
+  font-size: var(--fs-small);
   transition: background 80ms ease-out;
 }
 
@@ -93,7 +93,7 @@
 
 .po-stats {
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: var(--fs-label);
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -102,7 +102,7 @@
 .po-wr-neg { color: var(--red-text); }
 
 /* Directional WR glyph (non-color reinforcement of green/red). */
-.po-wr-arrow { font-size: 0.6rem; margin-right: 1px; }
+.po-wr-arrow { font-size: var(--fs-micro); margin-right: 1px; }
 
 /* Skeleton inside the column */
 .po-skel {
@@ -137,7 +137,7 @@
 }
 
 .rd-title {
-  font-size: 0.68rem;
+  font-size: var(--fs-label);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -149,14 +149,14 @@
 
 .rd-table {
   border-collapse: collapse;
-  font-size: 0.76rem;
+  font-size: var(--fs-small);
   width: 100%;
 }
 
 .rd-table th {
   padding: 4px 10px;
   text-align: center;
-  font-size: 0.65rem;
+  font-size: var(--fs-label);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--muted);
@@ -179,7 +179,7 @@
   text-align: left;
   font-weight: 500;
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: var(--fs-label);
 }
 
 /* Role heatmap — the hue follows the table side so it doesn't collide with the
@@ -202,7 +202,7 @@
    is already the legible fg) and de-emphasizes by opacity, not by a --muted gray
    that lost contrast over strong tints. */
 .rd-wr {
-  font-size: 0.65rem;
+  font-size: var(--fs-label);
   color: inherit;
   opacity: 0.78;
 }

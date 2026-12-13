@@ -1,6 +1,7 @@
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 
 import { API_BASE } from "./api/client";
+import { UpdatingIndicator } from "./components/UpdatingIndicator";
 import { ScoutingContextProvider } from "./lib/ScoutingContextProvider";
 import { useGlobalShortcuts } from "./lib/useGlobalShortcuts";
 import { useScoutingContext, withScoutCtx } from "./lib/scoutingContext";
@@ -38,17 +39,21 @@ function AppShell() {
           <NavLink to={withScoutCtx("/games", ctx)}>Games<NavKey>2</NavKey></NavLink>
           <NavLink to={withScoutCtx("/scouting", ctx)}>Scouting<NavKey>3</NavKey></NavLink>
           <NavLink to="/scrims">Scrims<NavKey>4</NavKey></NavLink>
-          <NavLink to="/picks">Picks<NavKey>5</NavKey></NavLink>
+          <NavLink to="/picks">Champion matchups<NavKey>5</NavKey></NavLink>
         </nav>
+        <UpdatingIndicator />
         <span
           className="app-shortcut-hint muted"
           title="Keyboard shortcuts: / focuses the filter bar, 1-5 jump between windows"
         >
           / · 1-5
         </span>
-        <span className="api-base muted" title="API base (VITE_API_BASE)">
-          {API_BASE}
-        </span>
+        {/* Where the data comes from matters to whoever runs the app, not to the analyst. */}
+        {import.meta.env.DEV && (
+          <span className="api-base muted" title="API base (VITE_API_BASE)">
+            {API_BASE}
+          </span>
+        )}
       </header>
 
       <main className="app-main">

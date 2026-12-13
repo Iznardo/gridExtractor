@@ -17,13 +17,13 @@
   gap: 0.4rem;
 }
 
+/* Section heading (Scrims, Scouting dashboard): the Title step in Chalk, one
+   clear level above the uppercase card labels inside the section. */
 .scr-h3 {
   margin: 0;
-  font-size: 0.82rem;
+  font-size: var(--fs-title);
   font-weight: 600;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  color: var(--text);
 }
 
 /* Dashboard header with a link on the right. Shared by the Scouting
@@ -60,23 +60,27 @@
   overflow-y: hidden;
 }
 
+/* Same voice as every card title (DESIGN.md Cards): small uppercase label. */
 .scr-card-title {
   padding: 0.45rem 0.7rem;
   background: var(--panel2);
   border-bottom: 1px solid var(--border);
-  font-size: 0.78rem;
-  font-weight: 700;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
 }
 
 /* ---- tables ---- */
 .scr-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
 }
 .scr-table th {
   text-align: left;
-  font-size: 0.66rem;
+  font-size: var(--fs-label);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--muted);
@@ -87,14 +91,17 @@
 }
 .scr-table td {
   padding: 0.35rem 0.6rem;
-  border-bottom: 1px solid #00000022;
+  border-bottom: 1px solid var(--shade-soft);
   vertical-align: middle;
 }
 .scr-table tbody tr:last-child td { border-bottom: none; }
 .scr-table tbody tr:hover { background: var(--panel2); }
 
 .scr-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.scr-sub { font-size: 0.7rem; }
+/* .scr-table th sets text-align: left with higher specificity: number
+   headers must stay right-aligned over their numbers. */
+.scr-table th.scr-num { text-align: right; }
+.scr-sub { font-size: var(--fs-label); }
 
 .scr-team-cell { font-weight: 600; }
 
@@ -115,7 +122,7 @@
 .scr-wr-pos { color: var(--win); font-weight: 600; }
 .scr-wr-neg { color: var(--red-text); font-weight: 600; }
 .scr-wr-neutral { color: var(--text); }
-.scr-wr-arrow { font-size: 0.7em; margin-right: 2px; }
+.scr-wr-arrow { font-size: 0.8em; margin-right: 2px; }
 
 /* ---- latest block ---- */
 .scr-block-head {
@@ -128,8 +135,8 @@
   background: var(--panel2);
   border-bottom: 1px solid var(--border);
 }
-.scr-block-title { font-weight: 700; font-size: 0.84rem; }
-.scr-block-summary { font-size: 0.84rem; font-variant-numeric: tabular-nums; }
+.scr-block-title { font-weight: 700; font-size: var(--fs-body); }
+.scr-block-summary { font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
 .scr-block-table td { vertical-align: middle; }
 
 .scr-empty { padding: 0.7rem; margin: 0; }

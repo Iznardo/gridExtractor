@@ -1,7 +1,11 @@
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import "./tabs.css";
 
-interface TabDef { id: string; label: string; content: ReactNode }
+interface TabDef {
+  id: string; label: string; content: ReactNode;
+  /** Tabs sharing a group are shown together under a small label (e.g. "Draft", "Map"). */
+  group?: string;
+}
 
 interface TabsProps {
   tabs: TabDef[];
@@ -17,6 +21,19 @@ export function Tabs({ tabs, value, onChange }: TabsProps) {
   const activeId = value ?? internal;
   const current = tabs.find((t) => t.id === activeId) ?? tabs[0];
   const btnRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  // When the bar scrolls (narrow screens), keep the active tab in view,
+  // also when it comes from the URL on load.
+  const activeIdx = tabs.findIndex((t) => t.id === current?.id);
+  useEffect(() => {
+    const btn = btnRefs.current[activeIdx];
+    const bar = btn?.parentElement;
+    if (!btn || !bar || bar.scrollWidth <= bar.clientWidth) return;
+    const left = btn.getBoundingClientRect().left - bar.getBoundingClientRect().left + bar.scrollLeft;
+    if (left < bar.scrollLeft || left + btn.offsetWidth > bar.scrollLeft + bar.clientWidth) {
+      bar.scrollLeft = Math.max(0, left - 24);
+    }
+  }, [activeIdx, tabs.length]);
 
   function handleTab(id: string) {
     if (onChange) onChange(id);
@@ -42,7 +59,10 @@ export function Tabs({ tabs, value, onChange }: TabsProps) {
   return (
     <div className="tabs">
       <div className="tabs-head" role="tablist" onKeyDown={handleKeyDown}>
-        {tabs.map((t, i) => (
+        {tabs.map((t, i) => [
+          t.group && t.group !== tabs[i - 1]?.group && (
+            <span key={`g-${t.group}`} className={"tabs-group" + (i > 0 ? " sep" : "")} aria-hidden="true">{t.group}</span>
+          ),
           <button
             key={t.id}
             ref={(el) => { btnRefs.current[i] = el; }}
@@ -56,8 +76,8 @@ export function Tabs({ tabs, value, onChange }: TabsProps) {
             onClick={() => handleTab(t.id)}
           >
             {t.label}
-          </button>
-        ))}
+          </button>,
+        ])}
       </div>
       <div
         id={`${uid}-panel-${current?.id}`}

@@ -15,6 +15,7 @@ import { ChampionPresence } from "./ChampionPresence";
 import { DraftBoard, DraftBoardSkeleton } from "./DraftBoard";
 import { PickOrderStats } from "./PickOrderStats";
 import "./drafts.css";
+import { errorText } from "../api/client";
 
 function numParam(v: string | null): number | undefined {
   if (!v) return undefined;
@@ -75,7 +76,9 @@ export function Drafts() {
     tournament: applied.tournament,
   }), [applied.team_id, applied.rival_id, applied.game_type, applied.pick_phase, applied.patch, applied.tournament]);
 
-  const { data: drafts, isFetching, error, refetch } = useDrafts(applied, view === "drafts");
+  const { data: drafts, isFetching: fetching, error, refetch } = useDrafts(applied, view === "drafts");
+  // Loading state only until the first data: refetches keep the boards.
+  const isFetching = fetching && !drafts;
 
   // Whether the current error is specifically about the champion field.
   const champError = formError.startsWith("Unrecognized champion");
@@ -148,7 +151,7 @@ export function Drafts() {
       <div className="empty">
         <AlertTriangle size={22} className="empty-icon" style={{ color: "var(--red)" }} />
         <p className="empty-title">Could not load the drafts.</p>
-        <p className="empty-sub">{(error as Error).message}</p>
+        <p className="empty-sub">{errorText(error)}</p>
         <button type="button" className="btn-ghost" onClick={() => refetch()}>
           Retry
         </button>
@@ -205,7 +208,7 @@ export function Drafts() {
             onChange={setGameType}
             ariaLabel="Type"
             options={[
-              { value: "", label: "(all)" },
+              { value: "", label: "All" },
               { value: "OFFICIAL", label: "Official" },
               { value: "SCRIM", label: "Scrims" },
             ]}
@@ -220,7 +223,7 @@ export function Drafts() {
             onChange={setPhase}
             ariaLabel="Pick phase"
             options={[
-              { value: "", label: "(any)" },
+              { value: "", label: "Any" },
               { value: "first", label: "First pick" },
               { value: "second", label: "Second pick" },
             ]}

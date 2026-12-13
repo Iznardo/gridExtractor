@@ -17,7 +17,7 @@
   background: transparent;
   color: var(--muted);
   font-weight: 600;
-  font-size: 0.78rem;
+  font-size: var(--fs-small);
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
   padding: 0 0.85rem;
@@ -84,8 +84,8 @@
      opponent side overrides it to flex-end below. */
   align-items: flex-start;
 }
-.mu-champ-name  { font-weight: 600; font-size: 0.88rem; line-height: 1.2; white-space: nowrap; }
-.mu-player-name { font-size: 0.72rem; color: var(--muted); line-height: 1.2; white-space: nowrap; }
+.mu-champ-name  { font-weight: 600; font-size: var(--fs-body); line-height: 1.2; white-space: nowrap; }
+.mu-player-name { font-size: var(--fs-label); color: var(--muted); line-height: 1.2; white-space: nowrap; }
 
 /* kda + items grouped */
 .mu-stats {
@@ -99,7 +99,7 @@
 
 .mu-kda {
   font-variant-numeric: tabular-nums;
-  font-size: 0.82rem;
+  font-size: var(--fs-body);
   white-space: nowrap;
 }
 .mu-kda.won  { color: var(--win); }
@@ -126,19 +126,19 @@
   white-space: nowrap;
 }
 .mu-vs {
-  font-size: 0.72rem;
+  font-size: var(--fs-label);
   font-weight: 700;
   color: var(--muted);
   letter-spacing: 0.06em;
 }
 .mu-badges { display: flex; gap: 4px; align-items: center; }
 .mu-badge {
-  font-size: 0.64rem;
+  font-size: var(--fs-label);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   padding: 1px 5px;
-  border-radius: 3px;
+  border-radius: 4px;
 }
 /* blind: --badge-blind-fg over --badge-blind-bg ≈ 5.6:1 (AA) */
 .mu-badge.blind   { background: var(--badge-blind-bg); color: var(--badge-blind-fg); border: 1px solid var(--badge-blind-border); }
@@ -150,22 +150,22 @@
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  font-size: 0.72rem;
+  font-size: var(--fs-label);
   color: var(--muted);
 }
 .mu-meta-sep { opacity: 0.35; }
 .mu-role {
   font-weight: 600;
-  font-size: 0.68rem;
+  font-size: var(--fs-label);
   text-transform: uppercase;
   color: var(--muted);
 }
 .mu-type {
-  font-size: 0.64rem;
+  font-size: var(--fs-label);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   padding: 1px 5px;
-  border-radius: 3px;
+  border-radius: 4px;
   background: var(--panel2);
   border: 1px solid var(--border);
 }
@@ -175,11 +175,11 @@
   align-items: center;
   gap: 0.4rem;
 }
-.mu-expand { font-size: 0.68rem; }
+.mu-expand { font-size: var(--fs-label); }
 
 /* W/L glyph — color reinforcement for color-blind users */
 .mu-result-glyph {
-  font-size: 0.64rem;
+  font-size: var(--fs-label);
   font-weight: 700;
   opacity: 0.7;
 }
@@ -190,7 +190,7 @@
   align-items: center;
   gap: 0.6rem;
   padding: 0.3rem 1.2rem;
-  font-size: 0.72rem;
+  font-size: var(--fs-label);
   color: var(--muted);
   border-bottom: 1px solid var(--border);
 }
@@ -206,7 +206,7 @@
 
 /* no opponent */
 .mu-no-opponent {
-  font-size: 0.78rem;
+  font-size: var(--fs-small);
   color: var(--muted);
   font-style: italic;
 }
@@ -231,7 +231,7 @@
   align-items: center;
   gap: 6px;
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
   padding-bottom: 0.3rem;
   border-bottom: 1px solid var(--border);
 }
@@ -240,7 +240,7 @@
   align-items: center;
   justify-content: center;
   padding: 2rem 1rem;
-  font-size: 0.82rem;
+  font-size: var(--fs-body);
   color: var(--muted);
   background: var(--panel2);
   border: 1px solid var(--border);

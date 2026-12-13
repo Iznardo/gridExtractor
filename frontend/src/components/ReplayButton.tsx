@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Download, Loader2 } from "lucide-react";
 
-import { API_BASE } from "../api/client";
+import { API_BASE, errorText } from "../api/client";
 
 function filenameFromDisposition(header: string | null, fallback: string): string {
   if (!header) return fallback;
@@ -45,7 +45,7 @@ export function ReplayButton({ gameId }: { gameId: number }) {
       a.remove();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setError((err as Error).message || "Network failure");
+      setError(errorText(err));
     } finally {
       setState("idle");
     }

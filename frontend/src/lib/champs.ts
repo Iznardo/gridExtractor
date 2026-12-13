@@ -28,3 +28,13 @@ export function useChampMaps(): ChampMaps {
     return { byId, byName, list, ready: !!data };
   }, [data]);
 }
+
+/** Display name for a champion key as the position data sends it
+ *  (`MonkeyKing` -> "Wukong", `JarvanIV` -> "Jarvan IV"). */
+export function useChampDisplayName(): (key: string) => string {
+  const { data } = useChampions();
+  return useMemo(() => {
+    const byAlias = new Map((data ?? []).map((c) => [c.alias.toLowerCase(), c.name]));
+    return (key: string) => byAlias.get(key.toLowerCase()) ?? key;
+  }, [data]);
+}

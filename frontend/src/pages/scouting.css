@@ -42,7 +42,7 @@
 }
 
 .agg-source-label {
-  font-size: 0.68rem;
+  font-size: var(--fs-label);
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -53,7 +53,7 @@
   background: var(--panel2);
   border: 1px solid var(--border);
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: var(--fs-label);
   font-weight: 600;
   padding: 3px 10px;
   border-radius: 4px;
@@ -69,7 +69,7 @@
 
 .agg-partial-notice {
   margin-left: auto;
-  font-size: 0.68rem;
+  font-size: var(--fs-label);
   color: var(--muted);
   font-style: italic;
 }
@@ -86,7 +86,7 @@
   background: transparent;
   border: none;
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: var(--fs-label);
   padding: 4px 12px;
   cursor: pointer;
   transition: color 120ms;
@@ -120,7 +120,7 @@
 }
 
 .pool-role {
-  font-size: 0.65rem;
+  font-size: var(--fs-label);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.07em;
@@ -128,7 +128,7 @@
 }
 
 .pool-player {
-  font-size: 0.82rem;
+  font-size: var(--fs-body);
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -152,7 +152,7 @@
 
 .pool-cn {
   flex: 1;
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -167,7 +167,7 @@
 }
 
 .wr-pct {
-  font-size: 0.72rem;
+  font-size: var(--fs-label);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -176,7 +176,7 @@
 }
 
 .wr-games {
-  font-size: 0.68rem;
+  font-size: var(--fs-label);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -184,7 +184,7 @@
 
 /* pool-n: fallback for n < WR_MIN_GAMES */
 .pool-n {
-  font-size: 0.72rem;
+  font-size: var(--fs-label);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -194,7 +194,7 @@
 .pool-empty {
   margin: 0;
   padding: 0.5rem 0.7rem;
-  font-size: 0.78rem;
+  font-size: var(--fs-small);
 }
 
 /* ---- skeleton ---- */
@@ -223,7 +223,7 @@
 
 .sk-bar {
   display: block;
-  border-radius: 3px;
+  border-radius: 4px;
   background: linear-gradient(
     90deg,
     var(--panel2) 0px,
@@ -265,10 +265,21 @@
 /* ---- Dashboard Phase 2: bans, counter%, radar ---- */
 .scout-dash-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.4rem;
+  align-items: start;
 }
+@media (max-width: 1100px) { .scout-dash-grid { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 760px) { .scout-dash-grid { grid-template-columns: 1fr; } }
+/* Card-label voice for the blocks inside a dashboard section. */
+.scout-sub {
+  margin: 0 0 0.5rem;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+}
 
 /* phase-1 bans */
 .scout-ban-list { display: flex; flex-wrap: wrap; gap: 0.6rem; }
@@ -283,7 +294,7 @@
   background: var(--panel2);
   border: 1px solid var(--border);
   color: var(--text);
-  font-size: 0.66rem;
+  font-size: var(--fs-label);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: center;
@@ -291,27 +302,39 @@
 }
 
 /* counter% per role */
-.scout-counter { display: flex; flex-direction: column; gap: 7px; }
-.scout-counter-row { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 8px; }
+.scout-counter { display: flex; flex-direction: column; gap: 5px; max-width: 26rem; }
+.scout-counter-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) 5.5rem; align-items: center; gap: 8px; }
 .scout-counter-role {
-  font-size: 0.7rem;
+  font-size: var(--fs-label);
   font-weight: 600;
   text-transform: uppercase;
   color: var(--muted);
 }
 .scout-counter-track {
-  height: 8px;
+  height: 6px;
   border-radius: 4px;
   background: var(--panel2);
   border: 1px solid var(--border);
   overflow: hidden;
 }
 .scout-counter-fill { height: 100%; background: var(--blue); }
-.scout-counter-val { font-size: 0.78rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.scout-counter-val { font-size: var(--fs-small); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 
 /* radar + table */
-.scout-radar-wrap { display: flex; flex-wrap: wrap; gap: 1.4rem; align-items: center; }
-.scout-radar-table { min-width: 280px; flex: 1; }
+.scout-radar-wrap { display: flex; flex-wrap: wrap; gap: 2rem 2.5rem; align-items: flex-start; }
+/* Sized to its columns, not stretched across the page. */
+.scout-shares { display: flex; flex-direction: column; gap: 0.6rem; align-items: flex-start; }
+.scout-radar-table { width: auto; }
+/* Early ward map: about the table's height, its controls stacked beside it. */
+.scout-wards { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; flex: 1 1 340px; }
+.scout-wards-map { width: 300px; flex: none; }
+.scout-wards-side { display: flex; flex-direction: column; align-items: flex-start; gap: 0.6rem; min-width: 0; flex: 1 1 150px; }
+/* Three long options: let them wrap inside the group rather than spill out of it. */
+.scout-wards-sets { flex-wrap: wrap; max-width: 100%; }
+.scout-wards-legend { margin: 0; font-size: var(--fs-small); max-width: 34ch; }
+.scout-wards-key { margin: 0; font-size: var(--fs-small); display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; }
+.scout-wards-key > span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.scout-radar-table td.scr-num, .scout-radar-table th.scr-num { padding-left: 1.4rem; }
 
 .scout-series-head { display: flex; align-items: baseline; gap: 0.6rem; }
-.scout-series-rec { font-size: 0.82rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.scout-series-rec { font-size: var(--fs-body); font-variant-numeric: tabular-nums; white-space: nowrap; }

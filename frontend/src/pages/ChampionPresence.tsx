@@ -9,6 +9,7 @@ import { useTooltip } from "../components/Tooltip";
 import { wrArrow, wrStatus } from "../lib/winrate";
 import { RolePickSection } from "./RolePickSection";
 import "./champion-presence.css";
+import { errorText } from "../api/client";
 
 const SKELETON_COUNT = 15;
 
@@ -178,7 +179,9 @@ export function ChampionPresence({
   filters: StatsFilters;
   teamId?: number;
 }) {
-  const { data, isFetching, error, refetch } = useChampionPresence(filters, true);
+  const { data, isFetching: fetching, error, refetch } = useChampionPresence(filters, true);
+  // Loading state only until the first data: refetches keep the table.
+  const isFetching = fetching && !data;
 
   const [sort, setSort] = useState<{ col: SortCol; dir: SortDir }>({
     col: "presence_pct",
@@ -231,7 +234,7 @@ export function ChampionPresence({
       <div className="empty">
         <AlertTriangle size={22} className="empty-icon" style={{ color: "var(--red)" }} />
         <p className="empty-title">Could not load presence data.</p>
-        <p className="empty-sub">{(error as Error).message}</p>
+        <p className="empty-sub">{errorText(error)}</p>
         <button type="button" className="btn-ghost" onClick={() => refetch()}>
           Retry
         </button>
@@ -269,7 +272,7 @@ export function ChampionPresence({
         <span className="cp-legend-sep" aria-hidden="true">·</span>
         <span className="cp-legend-phase">Phase 1: B1-B3, R1-R3 · Phase 2: B4-B5, R4-R5</span>
         <span className="cp-legend-sep" aria-hidden="true">·</span>
-        <span className="cp-legend-zero">dimmed 0 = real datum · — = no data</span>
+        <span className="cp-legend-zero">dimmed 0 = none recorded · — = no data</span>
       </div>
       <div className="cp-wrap">
         <table className="cp-table">
@@ -284,7 +287,7 @@ export function ChampionPresence({
               <th scope="colgroup" colSpan={hasTeam ? 2 : 1} className="cp-group-th">Bans</th>
               <th scope="colgroup" colSpan={2} className="cp-group-th">Phases</th>
               {gnCols.length > 0 && (
-                <th scope="colgroup" colSpan={gnCols.length} className="cp-group-th">Per Game</th>
+                <th scope="colgroup" colSpan={gnCols.length} className="cp-group-th">Per game</th>
               )}
             </tr>
             <tr>
@@ -302,8 +305,8 @@ export function ChampionPresence({
               <ColHead col="win_rate" label="WR%" sort={sort} toggleSort={toggleSort} />
               {hasTeam ? (
                 <>
-                  <ColHead col="banned_by" label="Ban By" title="Banned by the team" sort={sort} toggleSort={toggleSort} />
-                  <ColHead col="banned_vs" label="Ban Vs" title="Banned by the rival (against the team)" sort={sort} toggleSort={toggleSort} />
+                  <ColHead col="banned_by" label="Ban by" title="Banned by the team" sort={sort} toggleSort={toggleSort} />
+                  <ColHead col="banned_vs" label="Ban vs" title="Banned by the rival (against the team)" sort={sort} toggleSort={toggleSort} />
                 </>
               ) : (
                 <ColHead col="bans" label="Banned" sort={sort} toggleSort={toggleSort} />
@@ -317,8 +320,8 @@ export function ChampionPresence({
             {isFetching ? (
               <Skeleton cols={colCount} />
             ) : (
-              visibleRows.map((row) => (
-                <tr key={row.champ_id}>
+              visibleRows.map((row, i) => (
+                <tr key={row.champ_id} className={i >= TABLE_INITIAL_LIMIT ? "xp-item" : undefined}>
                   <td>
                     <div className="cp-champ-cell">
                       <ChampIcon id={row.champ_id} name={row.champ_name ?? ""} size={22} />

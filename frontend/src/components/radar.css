@@ -26,7 +26,7 @@
 
 .radar-axis-label {
   fill: var(--muted);
-  font-size: 0.66rem;
+  font-size: var(--fs-micro);
   font-weight: 600;
   letter-spacing: 0.03em;
 }
@@ -34,13 +34,13 @@
 .radar-legend {
   display: flex;
   gap: 0.9rem;
-  font-size: 0.72rem;
+  font-size: var(--fs-label);
   color: var(--muted);
 }
 .radar-legend-item { display: inline-flex; align-items: center; gap: 5px; }
 .radar-swatch {
   width: 10px;
   height: 10px;
-  border-radius: 3px;
+  border-radius: 4px;
   display: inline-block;
 }

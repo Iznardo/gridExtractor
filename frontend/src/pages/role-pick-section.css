@@ -5,7 +5,7 @@
 }
 
 .rps-title {
-  font-size: 0.72rem;
+  font-size: var(--fs-label);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -38,7 +38,7 @@
 .rps-col:last-child { border-right: none; }
 
 .rps-col-head {
-  font-size: 0.68rem;
+  font-size: var(--fs-label);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -56,7 +56,7 @@
 }
 
 .rps-col-empty {
-  font-size: 0.75rem;
+  font-size: var(--fs-small);
   color: var(--muted);
   padding: 10px;
   margin: 0;
@@ -103,7 +103,7 @@
 .rps-entry--selected .rps-entry-name { color: var(--text); }
 
 .rps-entry-name {
-  font-size: 0.78rem;
+  font-size: var(--fs-small);
   font-weight: 500;
   flex: 1;
   min-width: 0;
@@ -121,13 +121,13 @@
 }
 
 .rps-entry-games {
-  font-size: 0.72rem;
+  font-size: var(--fs-label);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
 .rps-entry-wr {
-  font-size: 0.72rem;
+  font-size: var(--fs-label);
   font-variant-numeric: tabular-nums;
   min-width: 38px;
   text-align: right;
@@ -139,14 +139,14 @@
 .rps-wr-neg     { color: var(--red-text); }
 .rps-wr-neutral { color: var(--muted); }
 
-.rps-wr-arrow { font-size: 0.6rem; margin-right: 2px; }
+.rps-wr-arrow { font-size: var(--fs-micro); margin-right: 2px; }
 
 /* "show more" button inside a column */
 .rps-show-more {
   display: block;
   width: 100%;
   padding: 5px 8px;
-  font-size: 0.72rem;
+  font-size: var(--fs-label);
   color: var(--muted);
   background: none;
   border: none;
@@ -162,7 +162,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
   color: var(--muted);
   padding: 0.5rem 0;
 }
@@ -194,14 +194,14 @@
 }
 
 .rps-detail-name {
-  font-size: 0.85rem;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: var(--text);
   white-space: nowrap;
 }
 
 .rps-detail-meta {
-  font-size: 0.75rem;
+  font-size: var(--fs-small);
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -213,11 +213,11 @@
   background: none;
   border: none;
   color: var(--muted);
-  font-size: 1.1rem;
+  font-size: var(--fs-title);
   line-height: 1;
   cursor: pointer;
   padding: 2px 4px;
-  border-radius: 3px;
+  border-radius: 4px;
   transition: color 100ms, background 80ms;
 }
 .rps-detail-close:hover { color: var(--text); background: var(--panel); }
@@ -243,12 +243,12 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
   color: var(--muted);
 }
 
 .rps-detail-empty {
-  font-size: 0.8rem;
+  font-size: var(--fs-small);
   color: var(--muted);
   margin: 0;
 }
@@ -276,7 +276,7 @@
 .rps-matchup-row:hover { background: var(--panel2); }
 
 .rps-matchup-name {
-  font-size: 0.78rem;
+  font-size: var(--fs-small);
   font-weight: 500;
   flex: 1;
   min-width: 80px;
@@ -284,14 +284,14 @@
 }
 
 .rps-matchup-games {
-  font-size: 0.72rem;
+  font-size: var(--fs-label);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   min-width: 28px;
 }
 
 .rps-matchup-wr {
-  font-size: 0.72rem;
+  font-size: var(--fs-label);
   font-variant-numeric: tabular-nums;
   min-width: 40px;
   text-align: right;

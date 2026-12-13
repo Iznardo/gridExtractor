@@ -5,6 +5,7 @@ import type { PickSlotEntry, RoleDistEntry } from "../api/types";
 import { ChampIcon } from "../components/icons";
 import { wrArrow, wrStatus } from "../lib/winrate";
 import "./pick-order.css";
+import { errorText } from "../api/client";
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
@@ -109,7 +110,7 @@ function RoleTable({
   return (
     <div className="rd-section">
       <div className={`rd-title ${side}`}>
-        {side === "blue" ? "Blue Side" : "Red Side"} — distribution per role
+        {side === "blue" ? "Blue side" : "Red side"} picks by role
       </div>
       <table className={`rd-table ${side}`}>
         <thead>
@@ -149,14 +150,16 @@ function RoleTable({
 // ─── main component ───────────────────────────────────────────────────────────
 
 export function PickOrderStats({ filters }: { filters: StatsFilters }) {
-  const { data, isFetching, error, refetch } = usePickOrderStats(filters, true);
+  const { data, isFetching: fetching, error, refetch } = usePickOrderStats(filters, true);
+  // Loading state only until the first data: refetches keep the slots.
+  const isFetching = fetching && !data;
 
   if (error) {
     return (
       <div className="empty">
         <AlertTriangle size={22} className="empty-icon" style={{ color: "var(--red)" }} />
         <p className="empty-title">Could not load pick order data.</p>
-        <p className="empty-sub">{(error as Error).message}</p>
+        <p className="empty-sub">{errorText(error)}</p>
         <button type="button" className="btn-ghost" onClick={() => refetch()}>
           Retry
         </button>
@@ -195,13 +198,13 @@ export function PickOrderStats({ filters }: { filters: StatsFilters }) {
       <div className="po-legend" aria-label="Legend">
         <span className="po-legend-wr"><span className="po-wr-pos">▲ ≥55%</span> <span className="po-wr-neg">▼ ≤45%</span> WR · Ng = games in that slot</span>
         <span className="po-legend-sep" aria-hidden="true"> · </span>
-        <span className="po-legend-note">B/R = draft notation (first/second pick team) — independent of map side</span>
+        <span className="po-legend-note">B/R = first or second pick team in the draft, not the map side</span>
       </div>
 
       <div className="po-page">
         {/* ── Blue Side ── */}
-        <section aria-label="Blue Side picks">
-          <div className="po-section-label blue">Blue Side</div>
+        <section aria-label="Blue side picks">
+          <div className="po-section-label blue">Blue side</div>
           <div className="po-cols blue">
             {BLUE_SLOTS.map((s) => (
               <SlotColumn
@@ -218,8 +221,8 @@ export function PickOrderStats({ filters }: { filters: StatsFilters }) {
         </section>
 
         {/* ── Red Side ── */}
-        <section aria-label="Red Side picks">
-          <div className="po-section-label red">Red Side</div>
+        <section aria-label="Red side picks">
+          <div className="po-section-label red">Red side</div>
           <div className="po-cols red">
             {RED_SLOTS.map((s) => (
               <SlotColumn

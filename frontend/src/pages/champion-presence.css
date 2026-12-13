@@ -5,7 +5,7 @@
   align-items: center;
   gap: 0 0.6rem;
   padding: 0.35rem 1.2rem 0.5rem;
-  font-size: 0.68rem;
+  font-size: var(--fs-label);
   color: var(--muted);
   line-height: 1.5;
 }
@@ -17,7 +17,7 @@
   display: inline-block;
   width: 10px;
   height: 10px;
-  border-radius: 3px;
+  border-radius: 4px;
   vertical-align: -1px;
   margin: 0 1px;
 }
@@ -31,7 +31,7 @@
   width: 100%;
   min-width: 560px;
   border-collapse: collapse;
-  font-size: 0.82rem;
+  font-size: var(--fs-body);
 }
 
 .cp-table thead th {
@@ -40,7 +40,7 @@
   background: var(--panel);
   padding: 6px 10px;
   text-align: right;
-  font-size: 0.68rem;
+  font-size: var(--fs-label);
   text-transform: uppercase;
   color: var(--muted);
   letter-spacing: 0.04em;
@@ -62,7 +62,7 @@
   height: 20px;
   box-sizing: border-box;
   padding: 3px 10px;
-  font-size: 0.6rem;
+  font-size: var(--fs-label);
   text-align: center;
   cursor: default;
   background: var(--panel2);
@@ -89,7 +89,7 @@
 .cp-sort-arrow {
   display: inline-block;
   margin-left: 3px;
-  font-size: 0.6rem;
+  font-size: var(--fs-micro);
   opacity: 0.35; /* default: dimmed */
   transition: opacity 80ms ease-out;
 }
@@ -124,7 +124,7 @@
 }
 
 .cp-champ-name {
-  font-size: 0.82rem;
+  font-size: var(--fs-body);
   font-weight: 500;
 }
 
@@ -142,7 +142,7 @@
 .cp-wr-neutral { color: var(--muted); }
 
 .cp-wr-arrow {
-  font-size: 0.6rem;
+  font-size: var(--fs-micro);
   margin-right: 2px;
   vertical-align: 1px;
 }
@@ -162,7 +162,7 @@
 .cp-gn-cell {
   border-left: 1px solid var(--border);
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--fs-small);
 }
 
 /* Show-more button for the table */
@@ -170,7 +170,7 @@
   display: block;
   width: 100%;
   padding: 8px 10px;
-  font-size: 0.78rem;
+  font-size: var(--fs-small);
   color: var(--muted);
   background: none;
   border: none;

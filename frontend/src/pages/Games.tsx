@@ -22,6 +22,8 @@ import { teamLabel } from "../lib/format";
 import { GameDetail } from "./GameDetail";
 import { ReplayButton } from "../components/ReplayButton";
 import "./games.css";
+import { errorText } from "../api/client";
+import { ExpandRow } from "../components/Expand";
 
 function numParam(v: string | null): number | undefined {
   if (!v) return undefined;
@@ -283,7 +285,7 @@ export function Games() {
       )}
 
       <p className={"status" + (error ? " error" : "")} role="status" aria-live="polite">
-        {error ? (error as Error).message : isFetching ? "Searching…" : games == null ? " " : `${games.length} games.`}
+        {error ? errorText(error) : isFetching ? "Searching…" : games == null ? " " : `${games.length} games.`}
       </p>
 
       <div className="games-table-wrap">
@@ -315,17 +317,13 @@ export function Games() {
                       <td key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>
                     ))}
                   </tr>
-                  {row.getIsExpanded() && (
-                    <tr className="detail-row">
-                      <td colSpan={row.getVisibleCells().length}>
-                        <GameDetail
-                          gameId={row.original.game_id}
-                          team1={row.original.team1}
-                          team2={row.original.team2}
-                        />
-                      </td>
-                    </tr>
-                  )}
+                  <ExpandRow open={row.getIsExpanded()} className="detail-row" colSpan={row.getVisibleCells().length}>
+                    <GameDetail
+                      gameId={row.original.game_id}
+                      team1={row.original.team1}
+                      team2={row.original.team2}
+                    />
+                  </ExpandRow>
                 </Fragment>
               );
             })}

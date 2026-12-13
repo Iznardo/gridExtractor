@@ -79,12 +79,12 @@ function PoolChamps({
   const visible = sectionExpanded ? champs : champs.slice(0, CHAMP_LIMIT);
   return (
     <div className="pool-champs">
-      {visible.map((ch) => {
+      {visible.map((ch, i) => {
         const color = wrColor(ch.games, ch.wins);
         return (
           <div
             key={ch.champion.id}
-            className="pool-champ"
+            className={"pool-champ" + (i >= CHAMP_LIMIT ? " xp-item" : "")}
             style={color ? { background: `color-mix(in srgb, ${color} 9%, transparent)` } : undefined}
           >
             <ChampIcon id={ch.champion.id} name={ch.champion.name} size={20} />

@@ -47,6 +47,42 @@
   --badge-counter-fg: #c4b5fd;
   --badge-counter-border: #4c1d95;
 
+  /* Type scale (DESIGN.md Typography): the only six content sizes. Micro is
+     the floor; nothing a room has to read goes below it. */
+  --fs-micro: 0.64rem;
+  --fs-label: 0.7rem;
+  --fs-small: 0.78rem;
+  --fs-body: 0.85rem;
+  --fs-base: 1rem;
+  --fs-title: 1.1rem;
+  /* Display: the key figures a coach shows a room (stat values). One per
+     figure, never for prose or headings. */
+  --fs-display: 1.5rem;
+
+  /* Text on a solid accent fill, and dark ink on light marks and chips. */
+  --on-accent: #fff;
+  --ink: #0b0d12;
+  /* Darkening shades: separators inside tinted rows, image overlays. */
+  --shade: #00000030;
+  --shade-soft: #00000022;
+  --scrim: #0008;
+
+  /* Map and position-scouting surfaces (canvas palettes live in format.ts). */
+  --map-bg: #111319;
+  --ward: #f8fafc;
+  --opponent: #94a3b8;
+  --ban-row: #202024;
+
+  /* Jungle action chips: one light tint per action, dark ink of the same hue. */
+  --act-red-bg: #fecdd3;     --act-red-fg: #1f0a0d;
+  --act-blue-bg: #bfdbfe;    --act-blue-fg: #0b1626;
+  --act-scuttle-bg: #bbf7d0; --act-scuttle-fg: #062012;
+  --act-gank-bg: #fed7aa;    --act-gank-fg: #23130a;
+  --act-recall-bg: #d1d5db;  --act-recall-fg: #111318;
+  --act-dragon-bg: #fda4af;  --act-dragon-fg: #2a0a0f;
+  --act-epic-bg: #ddd6fe;    --act-epic-fg: #160d2b;
+  --act-invade: #c4b5fd;
+
   /* Semantic z-index scale (dropdown → sticky → modal → toast → tooltip) */
   --z-dropdown: 100;
   --z-sticky: 200;
@@ -108,16 +144,16 @@ table { border-collapse: collapse; }
 
 /* ---- shared utilities ---- */
 .pill {
-  font-size: 0.68rem;
+  font-size: var(--fs-label);
   text-transform: uppercase;
   padding: 1px 7px;
-  border-radius: 10px;
+  border-radius: 999px;
   letter-spacing: 0.03em;
   white-space: nowrap;
 }
 .pill.BLUE { background: var(--blue-bg); color: var(--blue-fg); }
 .pill.RED  { background: var(--red-bg);  color: var(--red-fg); }
-.pill.win  { background: var(--win); color: #052e12; }
+.pill.win  { background: var(--win); color: var(--act-scuttle-fg); }
 .pill.fp   { background: #3f3f12; color: var(--amber); }
 /* --panel2, not a one-off #2c2c38: reuses an existing token and clears AA
    (4.70:1) where the old value fell short (4.46:1) for 0.68rem text. */
@@ -131,6 +167,8 @@ table { border-collapse: collapse; }
 .status.error::before { content: "⚠"; margin-right: 0.4em; }
 
 .page > .status { padding: 0.5rem 1.2rem; }
+/* Nothing to say: keep the live region but give back its space. */
+.page > .status.is-empty { min-height: 0; height: 0; padding: 0; margin: 0 0 0.6rem; overflow: hidden; }
 
 .btn-primary {
   /* --blue-600, not --blue: white-on-blue needs 4.5:1 and --blue only clears
@@ -159,7 +197,7 @@ table { border-collapse: collapse; }
 
 .btn-ghost-sm {
   padding: 2px 8px;
-  font-size: 0.78rem;
+  font-size: var(--fs-small);
   min-height: unset;
 }
 
@@ -168,7 +206,7 @@ table { border-collapse: collapse; }
 .field-error {
   padding: 0.3rem 1.2rem;
   color: var(--red);
-  font-size: 0.82rem;
+  font-size: var(--fs-body);
   margin: 0;
 }
 .field-error::before { content: "⚠ "; }
@@ -191,7 +229,7 @@ table { border-collapse: collapse; }
   z-index: 90;
 }
 .filter-chip {
-  font-size: 0.7rem;
+  font-size: var(--fs-label);
   color: var(--muted);
   background: var(--panel2);
   border: 1px solid var(--border);
@@ -203,7 +241,7 @@ table { border-collapse: collapse; }
   background: transparent;
   border: none;
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: var(--fs-label);
   cursor: pointer;
   padding: 0 2px;
   margin-left: 0.15rem;
@@ -226,7 +264,7 @@ table { border-collapse: collapse; }
 
 /* Field hint: brief explanation below the control. */
 .field-hint {
-  font-size: 0.68rem;
+  font-size: var(--fs-label);
   color: var(--muted);
   margin-top: 2px;
   line-height: 1.35;
@@ -248,4 +286,19 @@ table { border-collapse: collapse; }
 .sk-chip { width: 28px; height: 28px; border-radius: 4px; flex-shrink: 0; }
 @media (prefers-reduced-motion: reduce) {
   .sk-line, .sk-chip { animation: none; background: var(--panel2); }
+}
+
+/* ---- Expand (components/Expand.tsx) ----
+   The height animation runs in JS (it follows the content); the cell of an
+   expanding table row has no padding, its body does. */
+td.xp-cell { padding: 0 !important; }
+/* Items revealed by "Show more" / "Show all". */
+.xp-item { animation: xp-item 260ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes xp-item {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xp-item { animation: xp-item-fade 160ms ease-out both; }
+  @keyframes xp-item-fade { from { opacity: 0; } to { opacity: 1; } }
 }

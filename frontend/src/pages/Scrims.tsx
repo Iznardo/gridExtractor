@@ -34,6 +34,8 @@ import {
   type Count,
 } from "./scrims/aggregate";
 import "./scrims.css";
+import { errorText } from "../api/client";
+import { ExpandRow } from "../components/Expand";
 
 const LS_KEY = "scrims:lastTeam";
 const VIEW_IDS = ["dashboard", "blocks", "matchups", "duos", "trios", "vsteams", "vspicks"] as const;
@@ -162,17 +164,13 @@ function BlockGamesTable({
                   </div>
                 </td>
               </tr>
-              {isOpen && (
-                <tr className="scr-block-detail-row">
-                  <td colSpan={6}>
-                    <GameDetail
-                      gameId={g.game_id}
-                      team1={team1 ?? undefined}
-                      team2={team2 ?? undefined}
-                    />
-                  </td>
-                </tr>
-              )}
+              <ExpandRow open={isOpen} className="scr-block-detail-row" colSpan={6}>
+                <GameDetail
+                  gameId={g.game_id}
+                  team1={team1 ?? undefined}
+                  team2={team2 ?? undefined}
+                />
+              </ExpandRow>
             </Fragment>
           );
         })}
@@ -257,13 +255,9 @@ function BlocksView({
                   <td className="scr-team-cell">{b.rival?.tag ?? b.rival?.name ?? "(?)"}</td>
                   <td><BlockSummaryLine block={b} /></td>
                 </tr>
-                {isOpen && (
-                  <tr className="scr-block-detail-row">
-                    <td colSpan={5}>
-                      <BlockGamesTable block={b} byId={byId} ourTeam={ourTeam} />
-                    </td>
-                  </tr>
-                )}
+                <ExpandRow open={isOpen} className="scr-block-detail-row" colSpan={5}>
+                  <BlockGamesTable block={b} byId={byId} ourTeam={ourTeam} />
+                </ExpandRow>
               </Fragment>
             );
           })}
@@ -503,9 +497,9 @@ export function Scrims() {
     <div className="scr-dashboard">
       <section className="scr-section">
         <div className="scout-dash-head">
-          <h3 className="scr-h3">
-            Top picks per player · latest patch {dashPatch ? `(${dashPatch})` : ""}
-          </h3>
+          <h2 className="scr-h3">
+            {dashPatch ? `Top picks, patch ${dashPatch}` : "Top picks, latest patch"}
+          </h2>
           <a
             className="btn-ghost btn-ghost-sm scout-dash-link"
             href={`/drafts?team=${appliedTeamId}&type=SCRIM`}
@@ -518,11 +512,11 @@ export function Scrims() {
         {poolPatch ? <MediumBox players={poolPatch.by_medium.scrim} /> : <ScoutingSkeleton />}
       </section>
       <section className="scr-section">
-        <h3 className="scr-h3">Top picks per player · last 7 days</h3>
+        <h2 className="scr-h3">Top picks, last 7 days</h2>
         {pool7 ? <MediumBox players={pool7.by_medium.scrim} /> : <ScoutingSkeleton />}
       </section>
       <section className="scr-section">
-        <h3 className="scr-h3">Latest block summary</h3>
+        <h2 className="scr-h3">Latest block summary</h2>
         <LastBlockCard rows={rows ?? []} byId={byId} ourTeam={ourTeam} />
       </section>
     </div>
@@ -557,7 +551,7 @@ export function Scrims() {
   const windowTabs = [
     { id: "dashboard", label: "Dashboard", content: dashboard },
     { id: "blocks", label: "Blocks", content: <BlocksView rows={rows ?? []} byId={byId} ourTeam={ourTeam} /> },
-    { id: "matchups", label: "Matchups", content: <TeamMatchups filters={matchupFilters} /> },
+    { id: "matchups", label: "Lane matchups", content: <TeamMatchups filters={matchupFilters} /> },
     { id: "duos", label: "Duos", content: duosView },
     { id: "trios", label: "Trios", content: triosView },
     { id: "vsteams", label: "vs Teams", content: <VsTeamsView rows={rows ?? []} /> },
@@ -575,7 +569,7 @@ export function Scrims() {
             value={patch}
             onChange={setPatch}
             ariaLabel="Patch"
-            options={[{ value: "", label: "(all)" }, ...(patches ?? []).map((p) => ({ value: p, label: p }))]}
+            options={[{ value: "", label: "All" }, ...(patches ?? []).map((p) => ({ value: p, label: p }))]}
           />
         </Field>
         <Field label="From date">
@@ -600,7 +594,7 @@ export function Scrims() {
         {appliedTeamId == null
           ? "Pick your team to track its scrims."
           : error
-            ? <>{(error as Error).message} <button type="button" className="btn-ghost btn-ghost-sm" onClick={() => refetch()}>Retry</button></>
+            ? <>{errorText(error)} <button type="button" className="btn-ghost btn-ghost-sm" onClick={() => refetch()}>Retry</button></>
             : isFetching
               ? "Loading scrims…"
               : `${rows?.length ?? 0} scrims.`}

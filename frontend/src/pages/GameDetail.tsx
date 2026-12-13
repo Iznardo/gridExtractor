@@ -6,6 +6,7 @@ import { ChampIcon, ItemIcon, RuneIcon, SpellIcon } from "../components/icons";
 import { Tabs } from "../components/Tabs";
 import { kdaRatio } from "../lib/format";
 import "./gamedetail.css";
+import { errorText } from "../api/client";
 
 const ROLE_RANK: Record<string, number> = {
   TOP: 0,
@@ -251,7 +252,7 @@ export function GameDetail({
   const { data: picks, isLoading, error } = useGamePicks(gameId);
 
   if (isLoading) return <GameDetailSkeleton />;
-  if (error) return <div className="gd-msg error">{(error as Error).message}</div>;
+  if (error) return <div className="gd-msg error">{errorText(error)}</div>;
   if (!picks?.length) return <div className="gd-msg muted">No picks for this game.</div>;
 
   const blue = sortPlayers(picks.filter((p) => p.side === "BLUE"));

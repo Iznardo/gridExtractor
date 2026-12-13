@@ -1,10 +1,15 @@
 .tabs-head {
   display: flex;
   gap: 0.3rem;
+  /* On narrow screens the tabs scroll inside the bar, not the whole page. */
+  overflow-x: auto;
+  scrollbar-width: thin;
   border-bottom: 1px solid var(--border);
   margin-bottom: 0.8rem;
 }
 .tab {
+  flex: none;
+  white-space: nowrap;
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
@@ -17,3 +22,16 @@
   color: var(--text);
   border-bottom-color: var(--blue);
 }
+
+/* Group label before a run of tabs ("Draft", "Map"); a hairline separates groups. */
+.tabs-group {
+  flex: none;
+  align-self: center;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+  padding: 0 0.2rem 0 0.4rem;
+}
+.tabs-group.sep { margin-left: 0.5rem; padding-left: 0.9rem; border-left: 1px solid var(--border); }

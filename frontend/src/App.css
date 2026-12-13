@@ -42,7 +42,7 @@
 /* Nav key hint: a tiny, muted digit after each label — the shortcut is a
    bonus for keyboard users, never competing visually with the label itself. */
 .app-nav-key {
-  font-size: 0.7em;
+  font-size: 0.8em;   /* 11.2px: the UI text floor */
   font-weight: 400;
   opacity: 0.6;
   margin-left: 0.4em;
@@ -53,8 +53,8 @@
    attention-seeking treatment, matching PRODUCT.md's "the data rules,
    decoration doesn't" principle. */
 .app-shortcut-hint {
-  margin-left: auto;
-  font-size: 0.78em;
+  margin-left: 1rem;   /* .app-updating, just before it, pushes the group right */
+  font-size: 0.8em;   /* 11.2px: the UI text floor */
   font-family: ui-monospace, Consolas, monospace;
   cursor: default;
 }
@@ -63,3 +63,15 @@
   font-size: 0.78em;
   font-family: ui-monospace, Consolas, monospace;
 }
+
+/* "Updating…" while new data loads (the current data stays on screen). */
+.app-updating {
+  margin-left: auto;
+  font-size: 0.78em;   /* the header is frozen at 14px */
+  color: var(--muted);
+  min-width: 5.5rem;
+  text-align: right;
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
+.app-updating.on { opacity: 1; }

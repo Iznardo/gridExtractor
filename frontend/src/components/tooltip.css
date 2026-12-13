@@ -11,7 +11,7 @@
   border: 1px solid var(--border);
   border-radius: 6px;
   color: var(--text);
-  font-size: 0.78rem;
+  font-size: var(--fs-small);
   line-height: 1.45;
   white-space: pre-line; /* respects the \n of multi-line tooltips */
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);

@@ -18,7 +18,7 @@
   gap: 4px;
 }
 .field-label {
-  font-size: 0.72em;
+  font-size: 0.8em;   /* 11.2px: the floor for UI text */
   text-transform: uppercase;
   color: var(--muted);
   letter-spacing: 0.04em;
