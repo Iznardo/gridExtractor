@@ -41,7 +41,8 @@ grid_central_schema.json
 grid_central_schema.txt
 
 # Local diagnostics and analysis files
-docs/
+docs/*
+!docs/BACKLOG.md
 *.jsonl
 diag_*.py
 
