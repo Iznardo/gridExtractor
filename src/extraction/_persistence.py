@@ -30,6 +30,8 @@ from grid_minion.observers import (
     BuildObserver,
     DraftObserver,
     GameEventProcessor,
+    GameEventsObserver,
+    PositionObserver,
     MidGameStatsObserver,
     ObjectiveKilledObserver,
     PostGameObserver,
@@ -40,7 +42,7 @@ from grid_minion.observers import (
 
 from src.common.roles import normalize_role, role_from_riot_id
 from src.db.reconcile import reconcile_player_roster
-from src.positions.store import PreparedPositions, prepare_positions, save_positions
+from src.positions.store import PreparedPositions, prepare_observed_positions, save_positions
 from src.db.upsert import ensure_player, ensure_team
 
 from . import game_numbers as gn
@@ -812,8 +814,15 @@ def prepare_game(
         tencent_details=tencent_raw,
         grid_livestats=raw_game,
         riot_summary=riot_summary_raw,
-        riot_livestats=riot_livestats,
     )
+    # Capture observers consume only Riot events. Share the same one-shot
+    # timeline with the eight core observers, without buffering it for replay.
+    positions = PositionObserver()
+    events = GameEventsObserver()
+    proc.attach(positions)
+    proc.attach(events)
+    if riot_livestats is not None:
+        proc.process_events(riot_livestats)
 
     where = f"{cfg.label} {series_id} game {game_number}"
 
@@ -906,10 +915,7 @@ def prepare_game(
         builds=builds.get_builds(),
         midgame=midgame.get_mid_game_stats(),
         duration_s=_extract_duration_s(riot_summary_raw, tencent_raw, midgame),
-        # Position data for the scouting tabs, from the livestats already in
-        # memory (no extra download).
-        positions=prepare_positions(riot_livestats, series_id=str(series_id),
-                                    game_number=game_number),
+        positions=prepare_observed_positions(positions, events, str(series_id), game_number),
     )
 
 
@@ -1191,16 +1197,17 @@ def run_series(
 
     def _riot_ls_for(game_number: int):
         """Single file first; fall back to fragments (LPL)."""
-        ls = client_rest.get_riot_livestats(series_id, game_number)
+        # Open the response only when prepare_game is ready to consume it.
+        ls = client_rest.iter_riot_livestats(series_id, game_number)
         if ls is not None:
-            return ls
+            yield from ls
+            return
         fragments_grouped = _fragments_grouped()
         if (fragments_grouped
                 and fragments_grouped.get("confidence") != "low"):
             fg = fragments_grouped.get("games") or []
             if game_number - 1 < len(fg):
-                return fg[game_number - 1]
-        return None
+                yield from fg[game_number - 1] or ()
 
     def _discard(block: int, game_number: int | None, reason: str, detail: str) -> None:
         log.warning("%s", detail)

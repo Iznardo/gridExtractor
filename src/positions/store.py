@@ -158,8 +158,25 @@ def prepare_positions(riot_livestats: Any, series_id: str | None = None,
     position data must never stop a game from being inserted."""
     if not riot_livestats:
         return None
+    return _prepare_capture(
+        lambda: build_capture(riot_livestats, series_id=series_id, game_number=game_number),
+        series_id, game_number,
+    )
+
+
+def prepare_observed_positions(positions, events, series_id: str,
+                               game_number: int) -> PreparedPositions | None:
+    """Finish the capture from observers already fed the Riot timeline."""
+    return _prepare_capture(
+        lambda: GameCapture.from_observers(positions, events, series_id, game_number),
+        series_id, game_number,
+    )
+
+
+def _prepare_capture(build: Callable[[], GameCapture], series_id: str | None,
+                     game_number: int | None) -> PreparedPositions | None:
     try:
-        capture = build_capture(riot_livestats, series_id=series_id, game_number=game_number)
+        capture = build()
         if capture.positions is None or not len(capture.positions):
             return None
         return capture, compute_packages(capture)

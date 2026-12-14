@@ -169,8 +169,8 @@ class FakeRest:
     def get_grid_endstate(self, series_id):
         return None
 
-    def get_riot_livestats(self, series_id, game_number):
-        return None
+    def iter_riot_livestats(self, series_id, game_number):
+        return iter([{"game": game_number}])
 
     def get_riot_livestats_fragments(self, series_id):
         return None
@@ -205,6 +205,7 @@ def fake_flow(monkeypatch):
         from types import SimpleNamespace
         open_tx_during_download.append(
             prepare.conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE)
+        assert list(kw["riot_livestats"]) == [{"game": game_number}]
         seen.append(game_number)
         o = outcomes[game_number]
         if isinstance(o, Exception):
