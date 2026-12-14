@@ -34,6 +34,7 @@ __pycache__/
 *.md
 !README.md
 !DEPLOY.md
+!CONTRIBUTING.md
 
 # Development / introspection utilities
 introspect_grid.py
