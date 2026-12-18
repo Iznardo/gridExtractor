@@ -46,6 +46,8 @@ def ward_ends(capture: GameCapture) -> dict[int, tuple[float, str]]:
             if k_i in used or k["t"] <= w["t"] or k["detail"].get("ward_type") != wtype:
                 continue
             if abs(k["x"] - w["x"]) <= _KILL_MATCH_D and abs(k["y"] - w["y"]) <= _KILL_MATCH_D:
+                if w["side"] == k["side"]:
+                    continue
                 life = WARD_LIFE.get(wtype)
                 if life is None or k["t"] - w["t"] <= life + 5:
                     end, why = k["t"], "killed"
