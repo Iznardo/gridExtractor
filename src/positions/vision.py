@@ -2,13 +2,15 @@
 goes by phase, whether it sets up an objective, and the enemy wards it clears.
 
 Built from the game captures (`ward_placed` / `ward_killed` events). A ward's
-end is its matching `ward_killed` (same type, within 200 units, after it was
-placed) or else its lifetime by type.
+end is its matching `ward_killed` (made by the other team, same type, within
+200 units, after it was placed; the closest pairs match first) or else its
+lifetime by type.
 """
 
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from math import hypot
 from statistics import mean
 
 from grid_minion import GameCapture
@@ -33,29 +35,37 @@ def is_ward(event: dict) -> bool:
 
 def ward_ends(capture: GameCapture) -> dict[int, tuple[float, str]]:
     """For each `ward_placed` event (by index in the event list): when the ward
-    goes down and why (`killed`, `expired`, `game_end`)."""
+    goes down and why (`killed`, `expired`, `game_end`).
+
+    The feed has no ward id, but a `ward_killed` almost always carries the exact
+    position of the ward, so the closest pairs are matched first."""
     placed = [(i, e) for i, e in enumerate(capture.events) if e["kind"] == "ward_placed" and e["x"] is not None]
     kills = [e for e in capture.events if e["kind"] == "ward_killed" and e["x"] is not None]
-    used = set()
     duration = capture.game.get("duration_s") or (capture.events[-1]["t"] if capture.events else 0)
-    out = {}
+    pairs = []
     for i, w in placed:
         wtype = w["detail"].get("ward_type")
-        end, why = None, None
+        life = WARD_LIFE.get(wtype)
         for k_i, k in enumerate(kills):
-            if k_i in used or k["t"] <= w["t"] or k["detail"].get("ward_type") != wtype:
+            if k["side"] == w["side"] or k["t"] <= w["t"] or k["detail"].get("ward_type") != wtype:
                 continue
-            if abs(k["x"] - w["x"]) <= _KILL_MATCH_D and abs(k["y"] - w["y"]) <= _KILL_MATCH_D:
-                if w["side"] == k["side"]:
-                    continue
-                life = WARD_LIFE.get(wtype)
-                if life is None or k["t"] - w["t"] <= life + 5:
-                    end, why = k["t"], "killed"
-                    used.add(k_i)
-                    break
-        if end is None:
-            life = WARD_LIFE.get(wtype, 90)
-            end, why = (w["t"] + life, "expired") if life is not None else (duration, "game_end")
+            dx, dy = abs(k["x"] - w["x"]), abs(k["y"] - w["y"])
+            if max(dx, dy) <= _KILL_MATCH_D and (life is None or k["t"] - w["t"] <= life + 5):
+                pairs.append((hypot(dx, dy), -w["t"], i, k_i))  # on a tie, the most recent ward
+    killed_at, used = {}, set()
+    for _, _, i, k_i in sorted(pairs):
+        if i not in killed_at and k_i not in used:
+            killed_at[i] = kills[k_i]["t"]
+            used.add(k_i)
+    out = {}
+    for i, w in placed:
+        life = WARD_LIFE.get(w["detail"].get("ward_type"), 90)
+        if i in killed_at:
+            end, why = killed_at[i], "killed"
+        elif life is not None:
+            end, why = w["t"] + life, "expired"
+        else:
+            end, why = duration, "game_end"
         out[i] = (min(end, duration), why)
     return out
 

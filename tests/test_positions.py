@@ -311,6 +311,24 @@ def test_vision(capture):
     assert all(s["type"] != "unknown" for s in v["sweeps"])
 
 
+def test_ward_ends_matches_the_closest_ward():
+    from types import SimpleNamespace
+
+    from src.positions.vision import ward_ends
+
+    def event(kind, t, side, x):
+        return {"kind": kind, "t": t, "side": side, "x": x, "y": 5000, "detail": {"ward_type": "control"}}
+
+    # Two BLUE control wards 150 units apart: RED clears the second one, and
+    # the first (older, also in range) stays up until the end of the game.
+    capture = SimpleNamespace(game={"duration_s": 1800}, events=[
+        event("ward_placed", 600, "BLUE", 5000),
+        event("ward_placed", 700, "BLUE", 5150),
+        event("ward_killed", 800, "RED", 5150),
+    ])
+    assert ward_ends(capture) == {0: (1800, "game_end"), 1: (800, "killed")}
+
+
 def test_tabs_carry_conclusions(packages):
     rows = [_row(packages, "BLUE", i) for i in range(1, 4)]
     for shape in (shape_level_one, shape_jungle, shape_support):
